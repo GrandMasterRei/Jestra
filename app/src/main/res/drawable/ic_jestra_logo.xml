@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 1. PARÇA: SOL ÜST AMBER KANAT -->
+    <group
+        android:name="group_flag"
+        android:pivotX="43"
+        android:pivotY="31">
+        <path android:pathData="M34.0,27.0 L52.0,22.5 L52.0,34.5 L34.0,40.5 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="52"
+                    android:endY="23"
+                    android:startX="34"
+                    android:startY="40"
+                    android:type="linear">
+                    <item android:color="#FFD166" android:offset="0.0" />
+                    <item android:color="#F77F00" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+
+    <!-- 2. PARÇA: SAĞ DİKEY SIGNAL CORAL GÖVDE -->
+    <group
+        android:name="group_pillar"
+        android:pivotX="63"
+        android:pivotY="50">
+        <path android:pathData="M56.0,24.0 L71.0,20.5 L71.0,65.0 C71.0,74.0 64.0,79.0 56.0,79.0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="63"
+                    android:endY="79"
+                    android:startX="63"
+                    android:startY="21"
+                    android:type="linear">
+                    <item android:color="#FF7A59" android:offset="0.0" />
+                    <item android:color="#FF5A36" android:offset="0.55" />
+                    <item android:color="#C92A1D" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+
+    <!-- 3. PARÇA: ALT GLACIER CYAN KAVİS -->
+    <group
+        android:name="group_hook"
+        android:pivotX="51"
+        android:pivotY="75">
+
+        <!-- İç Kıvrım Derinlik Katmanı -->
+        <path android:pathData="M40.0,63.5 C36.5,70.5 42.0,78.0 52.0,78.0 C46.0,81.0 37.5,78.5 35.0,71.5 C34.0,68.0 36.5,64.2 40.0,63.5 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="52"
+                    android:endY="78"
+                    android:startX="35"
+                    android:startY="65"
+                    android:type="linear">
+                    <item android:color="#023E8A" android:offset="0.0" />
+                    <item android:color="#0077B6" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Ana Süpüren Turkuaz Şerit -->
+        <path android:pathData="M40.0,63.5 C36.5,70.5 42.0,78.0 52.0,78.0 C62.0,78.0 68.5,71.5 71.0,61.5 L71.0,67.5 C70.0,81.5 60.0,88.0 48.0,88.0 C35.5,88.0 29.0,79.0 32.0,69.5 C33.5,65.0 37.0,63.2 40.0,63.5 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="71"
+                    android:endY="63"
+                    android:startX="32"
+                    android:startY="78"
+                    android:type="linear">
+                    <item android:color="#0077B6" android:offset="0.0" />
+                    <item android:color="#0096C7" android:offset="0.55" />
+                    <item android:color="#48CAE4" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

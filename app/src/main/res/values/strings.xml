@@ -1,0 +1,215 @@
+<resources>
+    <string name="app_name">Jestra</string>
+    <string name="app_tagline">Nutrition and hydration, right on your home screen.</string>
+
+    <!-- Login & Register -->
+    <string name="email_label">Email</string>
+    <string name="email_hint">name@mail.com</string>
+    <string name="password_label">Password</string>
+    <string name="password_hint">Password</string>
+    <string name="login_button">Sign In</string>
+    <string name="no_account_prefix">Don\'t have an account?</string>
+    <string name="register_link">Sign Up</string>
+    <string name="invalid_email_error">Enter a valid email address</string>
+    <string name="short_password_error">Password must be at least 4 characters</string>
+    <string name="wrong_credentials_error">Invalid email or password</string>
+
+    <!-- Dashboard -->
+    <string name="hello_user">Hello, %1$s</string>
+    <string name="settings">Settings</string>
+    <string name="logout">Log Out</string>
+    <string name="open_draw_pad">Log Unplanned Meal</string>
+    <string name="meal_planner">Meal &amp; Portion Plan</string>
+    <string name="daily_history">Activity History</string>
+    <string name="daily_calorie_title">Daily Calories</string>
+    <string name="protein_label">Protein</string>
+    <string name="water_intake_label">Water Intake</string>
+    <string name="remaining_kcal">Remaining: %1$d kcal</string>
+    <string name="limit_exceeded_kcal">Limit exceeded by +%1$d kcal</string>
+    <string name="water_goal_done">%1$d / %2$d ml (Goal Met)</string>
+    <string name="next_meal_format">Up Next: %1$s (%2$d kcal)</string>
+    <string name="add_items_to_plan">Add items to your meal plan</string>
+    <string name="all_meals_done">Today\'s planned meals are completed</string>
+
+    <!-- Default Meal Names -->
+    <string name="default_meal_breakfast">Breakfast</string>
+    <string name="default_meal_lunch">Lunch</string>
+    <string name="default_meal_dinner">Dinner</string>
+    <string name="default_meal_snack">Snack</string>
+
+    <!-- Smart Coaching Hints -->
+    <string name="hint_calorie_over">Tip: Calorie limit exceeded, balance today with water and light activity</string>
+    <string name="hint_water_over">Info: You exceeded 150%% of your daily water goal</string>
+    <string name="hint_water_behind">Tip: Hydration is behind schedule, tap the hydration card on the widget</string>
+    <string name="hint_protein_low">Tip: Close to calorie limit, prioritize a high-protein meal next</string>
+    <string name="hint_on_track">Great job: Daily calorie and hydration targets are on track</string>
+    <string name="hint_widget_ready">Log meals and water in one tap from your home screen widget</string>
+
+    <!-- Unplanned Meal Dialog -->
+    <string name="unplanned_meal_title">Unplanned Meal</string>
+    <string name="meal_name_hint">Food or meal name</string>
+    <string name="calories_hint">kcal</string>
+    <string name="protein_hint">Protein (g)</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="calorie_gt_zero">Calories must be greater than 0</string>
+
+    <!-- Meal Planner & Cards -->
+    <string name="auto_import_title">Smart Plan Import</string>
+    <string name="auto_import_subtitle">Extract meals automatically from a diet PDF or pasted text</string>
+    <string name="select_pdf_btn">Select PDF / File</string>
+    <string name="paste_text_btn">Paste Text</string>
+    <string name="widget_water_portion">Widget Water Portion</string>
+    <string name="one_tap_water_format">Default glass: +%1$d ml</string>
+    <string name="change_btn">Change</string>
+    <string name="daily_meals_header">Daily Meals</string>
+    <string name="add_meal_btn">+ Add</string>
+    <string name="edit_contents_btn">Edit Items</string>
+    <string name="skip_btn">Skip</string>
+    <string name="undo_btn">Undo</string>
+    <string name="completed_badge">Completed</string>
+    <string name="skipped_badge">Skipped Today</string>
+    <string name="meal_skipped_toast">%1$s skipped for today</string>
+    <string name="meal_restored_toast">%1$s restored</string>
+    <string name="delete_meal_title">Delete Meal</string>
+    <string name="delete_meal_msg">Permanently remove %1$s from your plan?</string>
+    <string name="delete_btn">Delete</string>
+    <string name="diet_text_dialog_title">Diet Plan Text</string>
+    <string name="diet_text_dialog_hint">Breakfast: 3 eggs, 2 slices bread\nLunch: 150g chicken, rice\nDinner: 2 bananas, yogurt</string>
+    <string name="analyze_btn">Analyze</string>
+    <string name="no_foods_found_toast">No recognizable foods found. Try pasting plain text.</string>
+    <string name="detected_plan_title">Detected Meal Plan</string>
+    <string name="apply_plan_btn">Apply Plan</string>
+    <string name="meals_imported_toast">%1$d meals added to your plan</string>
+    <string name="new_meal_dialog_title">New Meal</string>
+    <string name="new_meal_name_hint">Meal name</string>
+    <string name="start_hour_hint">Start hour</string>
+    <string name="end_hour_hint">End hour</string>
+    <string name="add_btn">Add</string>
+    <string name="enter_meal_name_toast">Enter a meal name</string>
+
+    <!-- History -->
+    <string name="prev_day">Prev</string>
+    <string name="next_day">Next</string>
+    <string name="today_label">Today</string>
+    <string name="no_logs_for_date">No entries recorded on this date</string>
+
+    <!-- Meal Detail -->
+    <string name="meal_time_format">Schedule: %1$02d:00 - %2$02d:00</string>
+    <string name="meal_total_format">Total: %1$d kcal • %2$dg Protein</string>
+    <string name="edit_schedule_btn">Edit Time Window</string>
+    <string name="edit_schedule_title">Meal Time Window</string>
+    <string name="search_food_section">Search Food &amp; Add by Weight</string>
+    <string name="search_food_hint">Search food...</string>
+    <string name="search_btn">Search</string>
+    <string name="manual_food_btn">+ Add Custom Food</string>
+    <string name="manual_food_title">Add Custom Food</string>
+    <string name="food_name_hint">Food name</string>
+    <string name="grams_hint">Grams</string>
+    <string name="total_calories_hint">Total kcal</string>
+    <string name="total_protein_hint">Total protein (g)</string>
+    <string name="select_food_title">Select Food</string>
+    <string name="grams_prompt_hint">Grams</string>
+    <string name="add_to_meal_btn">Add to Meal</string>
+    <string name="food_name_required">Food name is required</string>
+    <string name="no_food_match">No matching food found, add manually</string>
+    <string name="enter_search_query">Enter a food name to search</string>
+
+    <!-- Register & Body Metrics -->
+    <string name="create_account_title">Create Account</string>
+    <string name="create_account_subtitle">Build a scientific or custom plan from your body metrics</string>
+    <string name="full_name_hint">Full Name</string>
+    <string name="password_min_hint">Password</string>
+    <string name="name_required_error">Enter your name</string>
+    <string name="email_exists_error">This email is already registered</string>
+    <string name="body_metrics_header">Body Metrics &amp; Goal</string>
+    <string name="unit_system_label">Unit System</string>
+    <string name="unit_metric">Metric (cm / kg)</string>
+    <string name="unit_imperial">Imperial (in / lbs)</string>
+    <string name="gender_label">Gender</string>
+    <string name="gender_male">Male</string>
+    <string name="gender_female">Female</string>
+    <string name="age_label">Age</string>
+    <string name="height_cm_hint">Height (cm)</string>
+    <string name="height_in_hint">Height (in)</string>
+    <string name="weight_kg_hint">Current (kg)</string>
+    <string name="weight_lbs_hint">Current (lbs)</string>
+    <string name="target_kg_hint">Target (kg)</string>
+    <string name="target_lbs_hint">Target (lbs)</string>
+    <string name="goal_label">Goal</string>
+    <string name="goal_lose">Lose Weight</string>
+    <string name="goal_maintain">Maintain Weight</string>
+    <string name="goal_gain">Gain Weight</string>
+    <string name="activity_label">Activity Level</string>
+    <string name="act_sedentary">Sedentary</string>
+    <string name="act_light">Lightly Active</string>
+    <string name="act_moderate">Moderately Active</string>
+    <string name="act_very">Very Active</string>
+    <string name="calculate_plan_btn">Calculate Scientific Plan</string>
+    <string name="daily_targets_header">Daily Targets</string>
+    <string name="register_submit_btn">Create Account &amp; Start</string>
+    <string name="have_account_prefix">Already have an account?</string>
+
+    <!-- Settings -->
+    <string name="body_metrics_card">Body Metrics</string>
+    <string name="current_target_weight">Current / Target Weight</string>
+    <string name="fat_waist_label">Body Fat / Waist</string>
+    <string name="not_specified">Not specified</string>
+    <string name="update_metrics_btn">Update Metrics &amp; Recalculate</string>
+    <string name="daily_targets_card">Daily Targets</string>
+    <string name="calorie_target_label">Calorie Target</string>
+    <string name="protein_target_label">Protein Target</string>
+    <string name="water_target_label">Water Target</string>
+    <string name="edit_targets_manually_btn">Edit Targets Manually</string>
+    <string name="preferences_card">Preferences</string>
+    <string name="confirmation_sounds">Confirmation Sounds</string>
+    <string name="sound_on">On</string>
+    <string name="sound_off">Off</string>
+    <string name="app_language_label">App Language</string>
+    <string name="system_language_auto">System Language (Auto)</string>
+
+    <!-- Widget & Quick Detail Card -->
+    <string name="widget_quick_food_btn">+ Food</string>
+    <string name="quick_food_title">Nutrition &amp; Food</string>
+    <string name="quick_food_hint">Food name &amp; amount (200g, 2 pcs, 6 oz...)</string>
+    <string name="quick_food_calc_btn">Calculate &amp; Add</string>
+    <string name="optional_calories_hint">kcal</string>
+    <string name="quick_water_title">Hydration</string>
+    <string name="quick_water_hint">Custom ml</string>
+    <string name="quick_water_add_btn">Add Water</string>
+    <string name="quick_add_another_btn">Add Another</string>
+    <string name="quick_done_btn">Done</string>
+    <string name="quick_session_added_header">Added Just Now</string>
+    <string name="quick_enter_kcal_hint">Food not in dictionary — enter kcal to add</string>
+    <string name="widget_cal_header">CALORIES</string>
+    <string name="widget_water_header">HYDRATION</string>
+    <string name="widget_protein_format">%1$dg / %2$dg Protein</string>
+    <string name="widget_logged_out_msg">Sign in to track daily calories, meals, and water</string>
+    <string name="widget_plan_meals_chip">+ Plan Meals</string>
+    <string name="widget_meals_done_chip">✓ Plan Done</string>
+    <string name="widget_water_default_title">Water</string>
+    <string name="widget_notif_water_title">Water Logged</string>
+    <string name="widget_notif_water_msg">+%1$d ml added</string>
+    <string name="widget_notif_undo_title">Entry Undone</string>
+    <string name="widget_notif_undo_msg">%1$s removed</string>
+
+    <!-- Scientific Calculator & Warnings -->
+    <string name="calc_bmi_low_warning">Warning: Target weight BMI (%1$.1f) is below the healthy minimum.</string>
+    <string name="calc_bmi_high_warning">Warning: Target weight BMI (%1$.1f) carries high fat-gain risk.</string>
+    <string name="calc_weeks_lose">Estimated time to lose %1$.1f kg: ~%2$d weeks (BMR: %3$d kcal)</string>
+    <string name="calc_weeks_gain">Estimated time to gain %1$.1f kg: ~%2$d weeks (BMR: %3$d kcal)</string>
+    <string name="calc_maintain_msg">Weight maintenance plan • Basal Metabolic Rate: %1$d kcal</string>
+    <string name="warn_cal_below_bmr">Warning: Calorie target is below your BMR (%1$d kcal) and may cause muscle loss.</string>
+    <string name="warn_cal_too_high">Warning: Calorie target is far above your daily need (%1$d kcal) and may cause rapid fat gain.</string>
+    <string name="warn_water_low">Warning: Water target is low for your weight (%1$d ml recommended).</string>
+    <string name="warn_water_high">Warning: Water target is excessively high for your weight (%1$d ml recommended).</string>
+
+    <!-- Settings Details -->
+    <string name="settings_fat_format">%1$.1f%% Body Fat</string>
+    <string name="settings_waist_format">%1$.0f cm Waist</string>
+    <string name="settings_fat_waist_hint">Body Fat %%</string>
+    <string name="settings_waist_hint">Waist Circumference (cm)</string>
+    <string name="settings_recalc_save_btn">Calculate &amp; Save</string>
+    <string name="values_gt_zero_toast">Targets must be greater than 0</string>
+    <string name="min_cal_water_toast">Calories must be at least 800 kcal and water at least 500 ml</string>
+</resources>
