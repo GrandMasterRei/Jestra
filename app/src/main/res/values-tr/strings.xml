@@ -1,4 +1,4 @@
-<resources>
+﻿<resources>
     <string name="app_name">Jestra</string>
     <string name="app_tagline">Beslenme ve su takibin doğrudan ana ekranında.</string>
 
@@ -48,7 +48,6 @@
     <!-- Plan Dışı Öğün Penceresi -->
     <string name="unplanned_meal_title">Plan Dışı Öğün</string>
     <string name="meal_name_hint">Besin veya öğün adı</string>
-    <string name="calories_hint">kcal</string>
     <string name="protein_hint">Protein (g)</string>
     <string name="save">Kaydet</string>
     <string name="cancel">İptal</string>
@@ -63,6 +62,7 @@
     <string name="one_tap_water_format">Varsayılan bardak: +%1$d ml</string>
     <string name="change_btn">Değiştir</string>
     <string name="daily_meals_header">Günlük Öğünler</string>
+    <string name="reset_btn">Sıfırla</string>
     <string name="add_meal_btn">+ Ekle</string>
     <string name="edit_contents_btn">İçeriği Düzenle</string>
     <string name="skip_btn">Atla</string>
@@ -74,6 +74,9 @@
     <string name="delete_meal_title">Öğünü Sil</string>
     <string name="delete_meal_msg">%1$s şablonunu kalıcı olarak silmek istiyor musun?</string>
     <string name="delete_btn">Sil</string>
+    <string name="edit_btn">Düzenle</string>
+    <string name="remove_btn">Çıkar</string>
+    <string name="badge_meal">ÖĞÜN</string>
     <string name="diet_text_dialog_title">Diyet Planı Metni</string>
     <string name="diet_text_dialog_hint">Kahvaltı: 3 yumurta, 50 gr beyaz peynir\nÖğle: 150 gr tavuk göğsü, bulgur pilavı\nAkşam: 150 gr tavuk, salata</string>
     <string name="analyze_btn">Analiz Et</string>
@@ -100,7 +103,7 @@
     <string name="edit_schedule_btn">Saat Aralığını Düzenle</string>
     <string name="edit_schedule_title">Öğün Saat Aralığı</string>
     <string name="search_food_section">Besin Ara ve Gramajla Ekle</string>
-    <string name="search_food_hint">Besin ara...</string>
+    <string name="search_food_hint">Besin ara…</string>
     <string name="search_btn">Ara</string>
     <string name="manual_food_btn">+ Listede Yoksa Manuel Ekle</string>
     <string name="manual_food_title">Manuel Besin Ekle</string>
@@ -122,6 +125,10 @@
     <string name="password_min_hint">Şifre</string>
     <string name="name_required_error">Adınızı girin</string>
     <string name="email_exists_error">Bu e-posta zaten kayıtlı</string>
+    <string name="invalid_age_error">Geçerli bir yaş girin (10–110)</string>
+    <string name="invalid_height_error">Geçerli bir boy girin (100–250 cm)</string>
+    <string name="invalid_weight_error">Geçerli bir kilo girin (30–300 kg)</string>
+    <string name="register_failed_error">Kayıt oluşturulamadı. Lütfen tekrar deneyin.</string>
     <string name="body_metrics_header">Vücut Ölçüleri ve Hedef</string>
     <string name="unit_system_label">Ölçü Birimi</string>
     <string name="unit_metric">Metrik (cm / kg)</string>
@@ -169,18 +176,28 @@
     <string name="system_language_auto">Sistem Dili (Otomatik)</string>
 
     <!-- Widget & Hızlı Detay Kartı -->
-    <string name="widget_quick_food_btn">+ Besin</string>
     <string name="quick_food_title">Besin &amp; Kalori</string>
-    <string name="quick_food_hint">Besin adı ve miktar (200g, 2 adet, 6 oz...)</string>
+    <string name="quick_food_hint">Besin adı ve miktar (200g, 2 adet, 6 oz…)</string>
     <string name="quick_food_calc_btn">Hesapla ve Ekle</string>
     <string name="optional_calories_hint">kcal</string>
     <string name="quick_water_title">Su Takibi</string>
-    <string name="quick_water_hint">Özel ml</string>
     <string name="quick_water_add_btn">Su Ekle</string>
     <string name="quick_add_another_btn">Başka Ekle</string>
     <string name="quick_done_btn">Tamam</string>
     <string name="quick_session_added_header">Az Önce Eklenenler</string>
     <string name="quick_enter_kcal_hint">Besin listede yok — eklemek için kcal girin</string>
+    <string name="quick_barcode_btn">Barkod</string>
+    <string name="quick_barcode_scanning">Barkod sorgulanıyor (%1$s)…</string>
+    <string name="quick_barcode_not_found">Barkod veritabanında bulunamadı. Ürün adını veya kalorisini girebilirsin.</string>
+    <string name="quick_barcode_matched">Barkod bulundu! Gramajı ayarla veya karta dokun:</string>
+    <string name="quick_cache_pick_hint">Kayıtlı geçmişten hızlı seçim:</string>
+    <string name="quick_searching_db">Besin veritabanında aranıyor…</string>
+    <string name="quick_portion_adjust_hint">Gramajı ayarla veya karta dokunarak ekle:</string>
+    <string name="quick_select_product_hint">Eşleşen ürünü seç (gramaj ayarlanabilir):</string>
+    <string name="quick_macro_detail_format">%1$s • Protein: %2$dg • Karb: %3$dg • Yağ: %4$dg</string>
+    <string name="quick_notif_macro_format">%1$d kcal • Protein: %2$dg • Karb: %3$dg • Yağ: %4$dg</string>
+    <string name="quick_add_kcal_format">Ekle +%1$d kcal</string>
+    <string name="quick_top_macro_summary">Protein: %1$d/%2$dg • Karb: %3$dg • Yağ: %4$dg</string>
     <string name="widget_cal_header">KALORİ</string>
     <string name="widget_water_header">SU TAKİBİ</string>
     <string name="widget_protein_format">%1$dg / %2$dg Protein</string>
@@ -199,17 +216,31 @@
     <string name="calc_weeks_lose">%1$.1f kg kilo kaybı için tahmini süre: ~%2$d hafta (BMR: %3$d kcal)</string>
     <string name="calc_weeks_gain">%1$.1f kg kilo artışı için tahmini süre: ~%2$d hafta (BMR: %3$d kcal)</string>
     <string name="calc_maintain_msg">Mevcut kiloyu koruma planı • Bazal Metabolizma: %1$d kcal</string>
+    <string name="warn_goal_weight_mismatch">Bilgi: Hedef yönü, girdiğiniz hedef kiloya (%1$.1f kg) göre uyarlandı.</string>
     <string name="warn_cal_below_bmr">Uyarı: Girilen kalori bazal metabolizmanızın (%1$d kcal) altında, kas kaybı riski oluşturabilir.</string>
     <string name="warn_cal_too_high">Uyarı: Günlük enerji ihtiyacınızın (%1$d kcal) çok üzerinde, hızlı yağlanmaya yol açabilir.</string>
-    <string name="warn_water_low">Uyarı: Kilonuza göre su hedefi düşük (%1$d ml önerilir).</string>
+    <string name="warn_water_low">Warning: Kilonuza göre su hedefi düşük (%1$d ml önerilir).</string>
     <string name="warn_water_high">Uyarı: Kilonuza göre su hedefi aşırı yüksek (%1$d ml önerilir).</string>
 
     <!-- Ayarlar Detayları -->
-    <string name="settings_fat_format">%%%1$.1f Yağ</string>
+    <string name="settings_fat_format">%1$.1f%% Yağ</string>
     <string name="settings_waist_format">%1$.0f cm Bel</string>
     <string name="settings_fat_waist_hint">Yağ Oranı %%</string>
     <string name="settings_waist_hint">Bel Çevresi (cm)</string>
     <string name="settings_recalc_save_btn">Hesapla ve Kaydet</string>
     <string name="values_gt_zero_toast">Hedefler 0\'dan büyük olmalı</string>
     <string name="min_cal_water_toast">Kalori en az 800 kcal, su en az 500 ml olmalı</string>
+
+    <!-- Formatted Units & Labels -->
+    <string name="kcal_value_format">%1$d kcal</string>
+    <string name="grams_value_format">%1$d g</string>
+    <string name="ml_value_format">%1$d ml</string>
+    <string name="water_plus_ml_format">+%1$d ml</string>
+    <string name="goal_kcal_format">/ %1$d kcal</string>
+    <string name="goal_ml_format">/ %1$d ml</string>
+    <string name="percent_label_format">%1$d%% • %2$s</string>
+    <string name="bullet_pair_format">%1$s • %2$s</string>
+    <string name="food_item_name_grams_format">%1$s (%2$sg)</string>
+    <string name="language_turkish">Türkçe</string>
+    <string name="language_english">English</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.example.jestra.ui;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -42,6 +43,7 @@ public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealVi
         this.listener = listener;
     }
 
+    @SuppressLint("NotifyDataSetChanged")
     public void updateData(List<MealPlan> meals, List<DailyLog> todayLogs) {
         mealList.clear();
         if (meals != null) {

@@ -1,5 +1,6 @@
 package com.example.jestra.widget;
 
+import android.annotation.SuppressLint;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -10,6 +11,7 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Color;
+import android.os.LocaleList;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -67,6 +69,7 @@ public class JestraWidgetProvider extends AppWidgetProvider {
                 .getString(KEY_SAVED_LANG, "");
     }
 
+    @SuppressLint("AppBundleLocaleChanges")
     public static Context getLocalizedContext(Context base) {
         String tag = getSavedLanguageTag(base);
         Locale targetLocale;
@@ -78,10 +81,22 @@ public class JestraWidgetProvider extends AppWidgetProvider {
                 targetLocale = Locale.getDefault();
             }
         }
-        Locale.setDefault(targetLocale);
         Configuration config = new Configuration(base.getResources().getConfiguration());
         config.setLocale(targetLocale);
+        config.setLocales(new LocaleList(targetLocale));
         return base.createConfigurationContext(config);
+    }
+
+    // mealName boş olan bir öğün kullanılamaz kabul edilir
+    private static MealPlan usableNextMeal(MealPlan meal) {
+        if (meal == null || meal.mealName == null || meal.mealName.trim().isEmpty()) {
+            return null;
+        }
+        return meal;
+    }
+
+    private static String safeText(String value) {
+        return value == null ? "" : value;
     }
 
     @Override
@@ -90,6 +105,7 @@ public class JestraWidgetProvider extends AppWidgetProvider {
         AppDatabase.databaseWriteExecutor.execute(() -> {
             try {
                 updateWidgetsInternal(context, appWidgetManager, appWidgetIds);
+            } catch (Exception ignored) {
             } finally {
                 pendingResult.finish();
             }
@@ -115,24 +131,42 @@ public class JestraWidgetProvider extends AppWidgetProvider {
 
                 Context locContext = getLocalizedContext(context);
                 AppDatabase db = AppDatabase.getDatabase(context);
+                User user = db.appDao().getUserById(userId);
+                if (user == null) return;
+
                 String today = AppDatabase.getTodayDateString();
+                int calGoal = Math.max(1, user.dailyCalorieGoal);
+                int waterGoal = Math.max(1, user.dailyWaterGoalMl);
 
                 if (ACTION_ADD_WATER.equals(action)) {
                     int waterMl = 200;
                     String waterTitle = locContext.getString(R.string.widget_water_default_title);
+
                     List<QuickTrigger> triggers = db.appDao().getQuickTriggersSync(userId);
-                    for (QuickTrigger t : triggers) {
-                        if ("WATER".equals(t.category) && t.waterMl > 0) {
-                            waterMl = t.waterMl;
-                            break;
+                    if (triggers != null) {
+                        for (QuickTrigger t : triggers) {
+                            if (t != null && "WATER".equals(t.category) && t.waterMl > 0) {
+                                waterMl = t.waterMl;
+                                break;
+                            }
                         }
                     }
+
+                    int prevWater = 0;
+                    List<DailyLog> existingLogs = db.appDao().getDailyLogsSync(userId, today);
+                    if (existingLogs != null) {
+                        for (DailyLog item : existingLogs) {
+                            if (item != null) prevWater += item.waterMl;
+                        }
+                    }
+
                     DailyLog log = new DailyLog(userId, -1, waterTitle + " (+" + waterMl + " ml)",
                             "WATER", 0, 0.0, waterMl, System.currentTimeMillis(), today);
                     db.appDao().insertLog(log);
 
                     setUndoVisible(context, true);
-                    SoundHelper.playCategorySound(context, "WATER");
+                    boolean reachedWaterGoal = prevWater < waterGoal && (prevWater + waterMl) >= waterGoal;
+                    SoundHelper.playCategorySound(context, reachedWaterGoal ? "GOAL_REACHED" : "WATER");
                     NotificationHelper.sendLogNotification(context,
                             locContext.getString(R.string.widget_notif_water_title),
                             locContext.getString(R.string.widget_notif_water_msg, waterMl));
@@ -141,9 +175,17 @@ public class JestraWidgetProvider extends AppWidgetProvider {
                     AppDatabase.autoSkipExpiredMealsSync(context, db.appDao(), userId);
                     List<MealPlan> meals = db.appDao().getMealPlansSync(userId);
                     List<DailyLog> logs = db.appDao().getDailyLogsSync(userId, today);
-                    MealPlan nextMeal = AppDatabase.resolveSmartNextMeal(meals, logs, "TICK");
+                    MealPlan nextMeal = usableNextMeal(
+                            AppDatabase.resolveSmartNextMeal(meals, logs, "TICK"));
 
                     if (nextMeal != null) {
+                        int prevCal = 0;
+                        if (logs != null) {
+                            for (DailyLog item : logs) {
+                                if (item != null) prevCal += item.calories;
+                            }
+                        }
+
                         String localizedMeal = AppDatabase.localizeMealName(locContext, nextMeal.mealName);
                         DailyLog log = new DailyLog(userId, nextMeal.id, localizedMeal,
                                 "MEAL", nextMeal.totalCalories, nextMeal.totalProtein, 0,
@@ -151,7 +193,8 @@ public class JestraWidgetProvider extends AppWidgetProvider {
                         db.appDao().insertLog(log);
 
                         setUndoVisible(context, true);
-                        SoundHelper.playCategorySound(context, "MEAL");
+                        boolean reachedCalGoal = prevCal < calGoal && (prevCal + nextMeal.totalCalories) >= calGoal;
+                        SoundHelper.playCategorySound(context, reachedCalGoal ? "GOAL_REACHED" : "MEAL");
                         NotificationHelper.sendLogNotification(context, localizedMeal,
                                 String.format(Locale.US, "%d kcal • %dg Protein",
                                         nextMeal.totalCalories, Math.round(nextMeal.totalProtein)));
@@ -164,8 +207,10 @@ public class JestraWidgetProvider extends AppWidgetProvider {
                     if (logs != null && !logs.isEmpty()) {
                         DailyLog latest = null;
                         for (DailyLog item : logs) {
-                            if ("SKIPPED_MEAL".equals(item.category)) continue;
-                            if (latest == null || item.timestamp >= latest.timestamp) {
+                            if (item == null || "SKIPPED_MEAL".equals(item.category)) continue;
+                            if (latest == null
+                                    || item.timestamp > latest.timestamp
+                                    || (item.timestamp == latest.timestamp && item.id > latest.id)) {
                                 latest = item;
                             }
                         }
@@ -174,9 +219,19 @@ public class JestraWidgetProvider extends AppWidgetProvider {
                             SoundHelper.playUnrecognizedHint(context);
                             NotificationHelper.sendLogNotification(context,
                                     locContext.getString(R.string.widget_notif_undo_title),
-                                    locContext.getString(R.string.widget_notif_undo_msg, latest.title));
-                        }
-                        if (logs.size() <= 1) {
+                                    locContext.getString(R.string.widget_notif_undo_msg,
+                                            safeText(latest.title)));
+
+                            int remainingUserLogs = 0;
+                            for (DailyLog item : logs) {
+                                if (item != null && item.id != latest.id && !"SKIPPED_MEAL".equals(item.category)) {
+                                    remainingUserLogs++;
+                                }
+                            }
+                            if (remainingUserLogs == 0) {
+                                setUndoVisible(context, false);
+                            }
+                        } else {
                             setUndoVisible(context, false);
                         }
                     } else {
@@ -187,6 +242,7 @@ public class JestraWidgetProvider extends AppWidgetProvider {
                 AppWidgetManager manager = AppWidgetManager.getInstance(context);
                 int[] ids = manager.getAppWidgetIds(new ComponentName(context, JestraWidgetProvider.class));
                 updateWidgetsInternal(context, manager, ids);
+            } catch (Exception ignored) {
             } finally {
                 pendingResult.finish();
             }
@@ -195,11 +251,15 @@ public class JestraWidgetProvider extends AppWidgetProvider {
 
     public static void refreshAllWidgets(Context context) {
         if (context == null) return;
+        final Context appContext = context.getApplicationContext();
         AppDatabase.databaseWriteExecutor.execute(() -> {
-            AppWidgetManager manager = AppWidgetManager.getInstance(context);
-            int[] ids = manager.getAppWidgetIds(new ComponentName(context, JestraWidgetProvider.class));
-            if (ids != null && ids.length > 0) {
-                updateWidgetsInternal(context, manager, ids);
+            try {
+                AppWidgetManager manager = AppWidgetManager.getInstance(appContext);
+                int[] ids = manager.getAppWidgetIds(new ComponentName(appContext, JestraWidgetProvider.class));
+                if (ids != null && ids.length > 0) {
+                    updateWidgetsInternal(appContext, manager, ids);
+                }
+            } catch (Exception ignored) {
             }
         });
     }
@@ -265,6 +325,7 @@ public class JestraWidgetProvider extends AppWidgetProvider {
         List<DailyLog> logs = db.appDao().getDailyLogsSync(userId, today);
         if (logs != null) {
             for (DailyLog log : logs) {
+                if (log == null) continue;
                 totalCal += log.calories;
                 totalProt += log.protein;
                 totalWater += log.waterMl;
@@ -278,14 +339,14 @@ public class JestraWidgetProvider extends AppWidgetProvider {
         boolean hasAnyPlannedMeal = false;
         if (meals != null) {
             for (MealPlan m : meals) {
-                if (m.totalCalories > 0) {
+                if (m != null && m.totalCalories > 0) {
                     hasAnyPlannedMeal = true;
                     break;
                 }
             }
         }
 
-        MealPlan nextMeal = AppDatabase.resolveSmartNextMeal(meals, logs, "TICK");
+        MealPlan nextMeal = usableNextMeal(AppDatabase.resolveSmartNextMeal(meals, logs, "TICK"));
         String nextMealLabel;
         int chipTextColor;
         boolean opensTemplates = false;
@@ -296,7 +357,7 @@ public class JestraWidgetProvider extends AppWidgetProvider {
             opensTemplates = true;
         } else if (nextMeal != null) {
             String localizedMeal = AppDatabase.localizeMealName(locContext, nextMeal.mealName);
-            nextMealLabel = "▸ " + localizedMeal + " • " + nextMeal.totalCalories + " kcal";
+            nextMealLabel = "▸ " + safeText(localizedMeal) + " • " + nextMeal.totalCalories + " kcal";
             chipTextColor = Color.parseColor("#38BDF8");
         } else {
             nextMealLabel = locContext.getString(R.string.widget_meals_done_chip);
@@ -338,6 +399,7 @@ public class JestraWidgetProvider extends AppWidgetProvider {
             views.setTextViewText(R.id.tvWidgetWaterGoal, "/ " + waterGoal + " ml");
 
             Intent openAppIntent = new Intent(baseContext, MainActivity.class);
+            openAppIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent openAppPending = PendingIntent.getActivity(
                     baseContext, 10, openAppIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -382,8 +444,8 @@ public class JestraWidgetProvider extends AppWidgetProvider {
     }
 
     private static PendingIntent buildActionPendingIntent(Context context, String action, int requestCode) {
-        Intent intent = new Intent(context, JestraWidgetProvider.class);
-        intent.setAction(action);
+        Intent intent = new Intent(context, JestraWidgetProvider.class)
+                .setAction(action);
         return PendingIntent.getBroadcast(
                 context, requestCode, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

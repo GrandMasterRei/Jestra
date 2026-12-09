@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Yüzeyler: Sıfır sarı tonu, net kontrast -->
     <color name="jestra_alabaster">#F4F6F9</color>
@@ -15,10 +15,8 @@
 
     <color name="jestra_cyan">#0284C7</color>
     <color name="jestra_cyan_soft">#E0F2FE</color>
-    <color name="jestra_cyan_light">#38BDF8</color>
 
     <color name="jestra_amber">#F59E0B</color>
-    <color name="jestra_amber_soft">#FEF3C7</color>
 
     <color name="jestra_text_primary">#0F172A</color>
     <color name="jestra_text_secondary">#64748B</color>
@@ -26,6 +24,5 @@
     <color name="jestra_danger">#DC2626</color>
     <color name="jestra_danger_soft">#FEE2E2</color>
 
-    <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

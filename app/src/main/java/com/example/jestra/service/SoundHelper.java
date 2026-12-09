@@ -3,6 +3,7 @@ package com.example.jestra.service;
 import android.content.Context;
 import android.media.AudioAttributes;
 import android.media.SoundPool;
+import android.util.Log;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -12,6 +13,7 @@ import java.nio.ByteOrder;
 
 public class SoundHelper {
 
+    private static final String TAG = "SoundHelper";
     private static final String PREF = "JestraAudioPref";
     private static final String KEY_SOUND_ENABLED = "sound_enabled";
     private static final int SAMPLE_RATE = 44100;
@@ -22,33 +24,54 @@ public class SoundHelper {
     private static int idGoal = 0;
     private static int idUndo = 0;
     private static boolean initialized = false;
+    private static boolean initFailed = false; // Başarısız başlatmayı bir kez denemek için
     private static volatile long lastPlayedMs = 0L;
 
     public static boolean isSoundEnabled(Context context) {
-        return context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-                .getBoolean(KEY_SOUND_ENABLED, true);
+        if (context == null) {
+            return true;
+        }
+        try {
+            return context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                    .getBoolean(KEY_SOUND_ENABLED, true);
+        } catch (IllegalStateException e) {
+            // Direct Boot: kullanıcı cihazı açmadan önce credential-protected depolama erişilemez
+            return true;
+        }
     }
 
     public static void setSoundEnabled(Context context, boolean enabled) {
-        context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-                .edit().putBoolean(KEY_SOUND_ENABLED, enabled).apply();
+        if (context == null) {
+            return;
+        }
+        try {
+            context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                    .edit().putBoolean(KEY_SOUND_ENABLED, enabled).apply();
+        } catch (IllegalStateException e) {
+            // Direct Boot sırasında yazma yapılamaz, sessizce geç
+        }
     }
 
     private static synchronized void ensureInitialized(Context context) {
+        if (context == null) return;
         if (initialized && soundPool != null) return;
+        // Önceki deneme başarısızsa tekrar SoundPool oluşturup sızıntı yapma
+        if (initFailed) return;
 
         Context appCtx = context.getApplicationContext();
-        AudioAttributes attrs = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build();
-
-        soundPool = new SoundPool.Builder()
-                .setMaxStreams(3)
-                .setAudioAttributes(attrs)
-                .build();
+        if (appCtx == null) appCtx = context;
 
         try {
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+
+            soundPool = new SoundPool.Builder()
+                    .setMaxStreams(3)
+                    .setAudioAttributes(attrs)
+                    .build();
+
             File dir = appCtx.getCacheDir();
             // 1. Su damlası: Yumuşak yükselen berrak su tonu
             File fWater = ensureWavFile(new File(dir, "jestra_sfx_water_v1.wav"),
@@ -68,7 +91,14 @@ public class SoundHelper {
             idGoal = soundPool.load(fGoal.getAbsolutePath(), 1);
             idUndo = soundPool.load(fUndo.getAbsolutePath(), 1);
             initialized = true;
-        } catch (Exception ignored) {
+
+        } catch (Exception e) {
+            Log.w(TAG, "SoundPool başlatılamadı, ses devre dışı", e);
+            initFailed = true;
+            if (soundPool != null) {
+                soundPool.release();
+                soundPool = null;
+            }
         }
     }
 

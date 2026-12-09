@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/jestra_alabaster"
     android:fitsSystemWindows="true">
 
     <LinearLayout
@@ -14,7 +14,6 @@
         android:paddingTop="18dp"
         android:paddingBottom="28dp">
 
-        <!-- ÜST BAR -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -59,14 +58,14 @@
             <Button
                 android:id="@+id/btnOpenSettings"
                 android:layout_width="76dp"
-                android:layout_height="36dp"
+                android:layout_height="48dp"
                 android:layout_marginEnd="6dp"
                 android:backgroundTint="@color/jestra_card_white"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:maxLines="1"
                 android:minWidth="0dp"
-                android:minHeight="0dp"
+                android:minHeight="48dp"
                 android:padding="0dp"
                 android:text="@string/settings"
                 android:textColor="@color/jestra_text_primary"
@@ -75,20 +74,19 @@
             <Button
                 android:id="@+id/btnLogout"
                 android:layout_width="64dp"
-                android:layout_height="36dp"
+                android:layout_height="48dp"
                 android:backgroundTint="@color/jestra_danger_soft"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:maxLines="1"
                 android:minWidth="0dp"
-                android:minHeight="0dp"
+                android:minHeight="48dp"
                 android:padding="0dp"
                 android:text="@string/logout"
                 android:textColor="@color/jestra_danger"
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- SIRADAKİ ÖĞÜN & AKILLI ÖNERİ KARTI -->
         <LinearLayout
             android:id="@+id/cardHeroStatus"
             android:layout_width="match_parent"
@@ -121,21 +119,22 @@
             <Button
                 android:id="@+id/btnUnplannedLog"
                 android:layout_width="match_parent"
-                android:layout_height="46dp"
+                android:layout_height="48dp"
                 android:backgroundTint="@color/jestra_coral"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
+                android:minHeight="48dp"
                 android:text="@string/open_draw_pad"
                 android:textColor="#FFFFFF"
                 android:textSize="14sp" />
         </LinearLayout>
 
-        <!-- DAİRESEL KALORİ ÖZET KARTI -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
             android:background="@drawable/bg_card"
+            android:baselineAligned="false"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:padding="18dp">
@@ -164,14 +163,14 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
-                        android:text="0"
                         android:textColor="@color/jestra_text_primary"
-                        android:textSize="20sp" />
+                        android:textSize="20sp"
+                        tools:text="0" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="kcal"
+                        android:text="@string/unit_kcal"
                         android:textColor="@color/jestra_text_secondary"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -198,9 +197,9 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:fontFamily="sans-serif-medium"
-                    android:text="0 / 2200 kcal"
                     android:textColor="@color/jestra_coral"
-                    android:textSize="14sp" />
+                    android:textSize="14sp"
+                    tools:text="0 / 2200 kcal" />
 
                 <TextView
                     android:id="@+id/tvCalorieRemaining"
@@ -212,11 +211,11 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- PROTEİN VE SU KARTLARI -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="18dp"
+            android:baselineAligned="false"
             android:orientation="horizontal">
 
             <LinearLayout
@@ -242,9 +241,9 @@
                     android:layout_marginTop="6dp"
                     android:layout_marginBottom="10dp"
                     android:fontFamily="sans-serif-medium"
-                    android:text="0 / 150 g"
                     android:textColor="@color/jestra_text_primary"
-                    android:textSize="15sp" />
+                    android:textSize="15sp"
+                    tools:text="0 / 150 g" />
 
                 <ProgressBar
                     android:id="@+id/pbProtein"
@@ -279,9 +278,9 @@
                     android:layout_marginTop="6dp"
                     android:layout_marginBottom="10dp"
                     android:fontFamily="sans-serif-medium"
-                    android:text="0 / 2500 ml"
                     android:textColor="@color/jestra_cyan"
-                    android:textSize="15sp" />
+                    android:textSize="15sp"
+                    tools:text="0 / 2500 ml" />
 
                 <ProgressBar
                     android:id="@+id/pbWater"
@@ -294,7 +293,6 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- ALT NAVİGASYON -->
         <Button
             android:id="@+id/btnOpenTemplates"
             android:layout_width="match_parent"

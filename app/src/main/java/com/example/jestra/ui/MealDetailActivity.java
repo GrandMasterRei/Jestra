@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.text.InputFilter;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -22,6 +23,9 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContract;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -40,7 +44,8 @@ public class MealDetailActivity extends AppCompatActivity {
 
     private AppDatabase db;
     private int mealPlanId;
-    private MealPlan currentMealPlan;
+    private volatile MealPlan currentMealPlan;
+    private volatile boolean isMutating = false;
 
     private TextView tvMealName, tvMealMeta, tvMealTotals;
     private EditText etApiSearch;
@@ -79,6 +84,14 @@ public class MealDetailActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_meal_detail);
 
+        View root = findViewById(android.R.id.content);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            Insets bars = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
+
         mealPlanId = getIntent().getIntExtra("MEAL_PLAN_ID", -1);
         if (mealPlanId == -1) {
             finish();
@@ -92,6 +105,7 @@ public class MealDetailActivity extends AppCompatActivity {
         tvMealTotals = findViewById(R.id.tvDetailMealTotals);
 
         etApiSearch = findViewById(R.id.etDetailApiSearch);
+        etApiSearch.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
         progressApi = findViewById(R.id.progressDetailApi);
 
         etApiSearch.setOnEditorActionListener((v, actionId, event) -> {
@@ -106,10 +120,7 @@ public class MealDetailActivity extends AppCompatActivity {
         rvItems.setLayoutManager(new LinearLayoutManager(this));
 
         MealItemAdapter adapter = new MealItemAdapter(item ->
-                AppDatabase.databaseWriteExecutor.execute(() -> {
-                    db.appDao().deleteMealItem(item);
-                    recalculateMealTotals();
-                }));
+                mutateItemsAndRecalculate(() -> db.appDao().deleteMealItem(item)));
 
         rvItems.setAdapter(adapter);
 
@@ -182,7 +193,10 @@ public class MealDetailActivity extends AppCompatActivity {
         AppDatabase.databaseWriteExecutor.execute(() -> {
             currentMealPlan = db.appDao().getMealPlanById(mealPlanId);
             if (currentMealPlan != null) {
-                runOnUiThread(this::updateHeaderUI);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    updateHeaderUI();
+                });
             }
         });
     }
@@ -196,7 +210,7 @@ public class MealDetailActivity extends AppCompatActivity {
                 currentMealPlan.totalCalories, Math.round(currentMealPlan.totalProtein)));
     }
 
-    private void recalculateMealTotals() {
+    private void recalculateTotalsInDb() {
         List<MealItem> items = db.appDao().getMealItemsSync(mealPlanId);
 
         int sumCal = 0;
@@ -207,14 +221,35 @@ public class MealDetailActivity extends AppCompatActivity {
         }
         sumProt = Math.round(sumProt * 10.0) / 10.0;
 
-        currentMealPlan = db.appDao().getMealPlanById(mealPlanId);
-        if (currentMealPlan != null) {
-            currentMealPlan.totalCalories = sumCal;
-            currentMealPlan.totalProtein = sumProt;
-            db.appDao().updateMealPlan(currentMealPlan);
-            JestraWidgetProvider.refreshAllWidgets(this);
-            runOnUiThread(this::updateHeaderUI);
+        MealPlan plan = db.appDao().getMealPlanById(mealPlanId);
+        if (plan != null) {
+            plan.totalCalories = sumCal;
+            plan.totalProtein = sumProt;
+            db.appDao().updateMealPlan(plan);
+            currentMealPlan = plan;
         }
+    }
+
+    private void mutateItemsAndRecalculate(Runnable mutation) {
+        if (isMutating) return;
+        isMutating = true;
+
+        final Context appContext = getApplicationContext();
+        AppDatabase.databaseWriteExecutor.execute(() -> {
+            try {
+                db.runInTransaction(() -> {
+                    mutation.run();
+                    recalculateTotalsInDb();
+                });
+                JestraWidgetProvider.refreshAllWidgets(appContext);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    updateHeaderUI();
+                });
+            } finally {
+                isMutating = false;
+            }
+        });
     }
 
     private void showEditScheduleDialog() {
@@ -227,12 +262,14 @@ public class MealDetailActivity extends AppCompatActivity {
         EditText etStart = new EditText(this);
         etStart.setHint(getString(R.string.start_hour_hint));
         etStart.setInputType(InputType.TYPE_CLASS_NUMBER);
+        etStart.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2)});
         etStart.setText(String.valueOf(currentMealPlan.startHour));
         layout.addView(etStart);
 
         EditText etEnd = new EditText(this);
         etEnd.setHint(getString(R.string.end_hour_hint));
         etEnd.setInputType(InputType.TYPE_CLASS_NUMBER);
+        etEnd.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2)});
         etEnd.setText(String.valueOf(currentMealPlan.endHour));
         layout.addView(etEnd);
 
@@ -243,14 +280,28 @@ public class MealDetailActivity extends AppCompatActivity {
                     int sH = parseIntSafe(etStart.getText().toString(), currentMealPlan.startHour);
                     int eH = parseIntSafe(etEnd.getText().toString(), currentMealPlan.endHour);
 
-                    if (sH >= 0 && sH <= 23) currentMealPlan.startHour = sH;
-                    if (eH >= 0 && eH <= 23) currentMealPlan.endHour = eH;
+                    boolean isTr = Locale.getDefault().getLanguage().startsWith("tr");
+                    if (sH < 0 || sH > 23 || eH < 0 || eH > 23 || sH >= eH) {
+                        Toast.makeText(this, isTr
+                                        ? "Ba\u015flang\u0131\u00e7 saati biti\u015ften k\u00fc\u00e7\u00fck olmal\u0131 (0-23)."
+                                        : "Start hour must be before end hour (0-23).",
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
+
+                    currentMealPlan.startHour = sH;
+                    currentMealPlan.endHour = eH;
                     currentMealPlan.gestureType = "TICK";
+                    final MealPlan toSave = currentMealPlan;
+                    final Context appContext = getApplicationContext();
 
                     AppDatabase.databaseWriteExecutor.execute(() -> {
-                        db.appDao().updateMealPlan(currentMealPlan);
-                        JestraWidgetProvider.refreshAllWidgets(this);
-                        runOnUiThread(this::updateHeaderUI);
+                        db.appDao().updateMealPlan(toSave);
+                        JestraWidgetProvider.refreshAllWidgets(appContext);
+                        runOnUiThread(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            updateHeaderUI();
+                        });
                     });
                 })
                 .setNegativeButton(getString(R.string.cancel), null)
@@ -287,9 +338,9 @@ public class MealDetailActivity extends AppCompatActivity {
         List<String> labels = new ArrayList<>();
         for (GlobalFoodRepository.FoodMatch m : items) {
             labels.add(isTr
-                    ? String.format(Locale.US, "%s (100g: %d kcal • Protein: %.0fg • Karb: %.0fg • Yağ: %.0fg)",
+                    ? String.format(Locale.US, "%s (100g: %d kcal \u2022 Protein: %.0fg \u2022 Karb: %.0fg \u2022 Ya\u011f: %.0fg)",
                     m.displayName, m.kcalPer100, m.proteinPer100, m.carbsPer100, m.fatPer100)
-                    : String.format(Locale.US, "%s (100g: %d kcal • Protein: %.0fg • Carbs: %.0fg • Fat: %.0fg)",
+                    : String.format(Locale.US, "%s (100g: %d kcal \u2022 Protein: %.0fg \u2022 Carbs: %.0fg \u2022 Fat: %.0fg)",
                     m.displayName, m.kcalPer100, m.proteinPer100, m.carbsPer100, m.fatPer100));
         }
 
@@ -307,6 +358,7 @@ public class MealDetailActivity extends AppCompatActivity {
         EditText etGrams = new EditText(this);
         etGrams.setHint(getString(R.string.grams_prompt_hint));
         etGrams.setInputType(InputType.TYPE_CLASS_NUMBER);
+        etGrams.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
         etGrams.setText(food.servingQuantity > 0 && food.servingQuantity <= 500
                 ? String.valueOf(Math.round(food.servingQuantity)) : "100");
         layout.addView(etGrams);
@@ -317,6 +369,7 @@ public class MealDetailActivity extends AppCompatActivity {
                 .setPositiveButton(getString(R.string.add_to_meal_btn), (d, w) -> {
                     int grams = parseIntSafe(etGrams.getText().toString(), 100);
                     if (grams <= 0) grams = 100;
+                    if (grams > 5000) grams = 5000;
                     double ratio = grams / 100.0;
 
                     int finalCal = (int) Math.round(food.kcalPer100 * ratio);
@@ -326,10 +379,7 @@ public class MealDetailActivity extends AppCompatActivity {
 
                     MealItem item = new MealItem(
                             mealPlanId, food.displayName, grams, finalCal, finalProt, finalCarbs, finalFat);
-                    AppDatabase.databaseWriteExecutor.execute(() -> {
-                        db.appDao().insertMealItem(item);
-                        recalculateMealTotals();
-                    });
+                    mutateItemsAndRecalculate(() -> db.appDao().insertMealItem(item));
                 })
                 .setNegativeButton(getString(R.string.cancel), null)
                 .show();
@@ -342,21 +392,25 @@ public class MealDetailActivity extends AppCompatActivity {
 
         EditText etName = new EditText(this);
         etName.setHint(getString(R.string.food_name_hint));
+        etName.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
         layout.addView(etName);
 
         EditText etGrams = new EditText(this);
         etGrams.setHint(getString(R.string.grams_hint));
         etGrams.setInputType(InputType.TYPE_CLASS_NUMBER);
+        etGrams.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
         layout.addView(etGrams);
 
         EditText etCal = new EditText(this);
         etCal.setHint(getString(R.string.total_calories_hint));
         etCal.setInputType(InputType.TYPE_CLASS_NUMBER);
+        etCal.setFilters(new InputFilter[]{new InputFilter.LengthFilter(5)});
         layout.addView(etCal);
 
         EditText etProt = new EditText(this);
         etProt.setHint(getString(R.string.total_protein_hint));
         etProt.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etProt.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
         layout.addView(etProt);
 
         new AlertDialog.Builder(this)
@@ -369,20 +423,24 @@ public class MealDetailActivity extends AppCompatActivity {
                         return;
                     }
                     int grams = parseIntSafe(etGrams.getText().toString(), 100);
+                    if (grams <= 0) grams = 100;
+                    if (grams > 5000) grams = 5000;
+
                     int cal = parseIntSafe(etCal.getText().toString(), 0);
                     double prot = 0.0;
-                    try { prot = Double.parseDouble(etProt.getText().toString().trim()); } catch (Exception ignored) {}
+                    try {
+                        prot = Double.parseDouble(etProt.getText().toString().trim().replace(',', '.'));
+                        if (prot < 0) prot = 0.0;
+                        if (prot > 1000) prot = 1000.0;
+                    } catch (Exception ignored) {}
 
-                    if (cal <= 0) {
+                    if (cal <= 0 || cal > 10000) {
                         Toast.makeText(this, getString(R.string.calorie_gt_zero), Toast.LENGTH_SHORT).show();
                         return;
                     }
 
                     MealItem item = new MealItem(mealPlanId, name, grams, cal, prot, 0.0, 0.0);
-                    AppDatabase.databaseWriteExecutor.execute(() -> {
-                        db.appDao().insertMealItem(item);
-                        recalculateMealTotals();
-                    });
+                    mutateItemsAndRecalculate(() -> db.appDao().insertMealItem(item));
                 })
                 .setNegativeButton(getString(R.string.cancel), null)
                 .show();

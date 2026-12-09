@@ -2,6 +2,7 @@ package com.example.jestra.ui;
 
 import android.content.Context;
 import android.content.Intent;
+import android.database.sqlite.SQLiteConstraintException;
 import android.os.Bundle;
 import android.util.Patterns;
 import android.view.View;
@@ -16,6 +17,9 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.example.jestra.R;
 import com.example.jestra.data.AppDatabase;
@@ -27,6 +31,13 @@ import com.example.jestra.widget.JestraWidgetProvider;
 import java.util.Locale;
 
 public class RegisterActivity extends AppCompatActivity {
+
+    private static final int MIN_AGE = 10;
+    private static final int MAX_AGE = 110;
+    private static final float MIN_HEIGHT_CM = 100f;
+    private static final float MAX_HEIGHT_CM = 250f;
+    private static final float MIN_WEIGHT_KG = 30f;
+    private static final float MAX_WEIGHT_KG = 300f;
 
     private ScrollView svRegister;
     private View cardDailyTargets;
@@ -40,11 +51,25 @@ public class RegisterActivity extends AppCompatActivity {
     private AppDatabase db;
     private SessionManager sessionManager;
     private int lastUnitPos = 0;
+    private volatile boolean isRegistering = false;
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(JestraWidgetProvider.getLocalizedContext(newBase));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_register);
+
+        View root = findViewById(android.R.id.content);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            Insets bars = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
 
         db = AppDatabase.getDatabase(this);
         sessionManager = new SessionManager(this);
@@ -238,8 +263,8 @@ public class RegisterActivity extends AppCompatActivity {
         float heightRaw = parseFloatOr(etHeight.getText().toString(), 0f);
         float weightRaw = parseFloatOr(etWeight.getText().toString(), 0f);
 
-        if (age < 10 || age > 110) {
-            etAge.setError(getString(R.string.age_label));
+        if (age < MIN_AGE || age > MAX_AGE) {
+            etAge.setError(getString(R.string.invalid_age_error));
             etAge.requestFocus();
             return;
         }
@@ -271,27 +296,63 @@ public class RegisterActivity extends AppCompatActivity {
     }
 
     private void attemptRegister() {
+        if (isRegistering) return;
+
         String name = etName.getText().toString().trim();
-        String email = etEmail.getText().toString().trim();
-        String password = etPassword.getText().toString().trim();
+        String email = etEmail.getText().toString().trim().toLowerCase(Locale.ROOT);
+        String password = etPassword.getText().toString();
 
         if (name.isEmpty()) {
             etName.setError(getString(R.string.name_required_error));
             etName.requestFocus();
             return;
         }
-
         if (email.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
             etEmail.setError(getString(R.string.invalid_email_error));
             etEmail.requestFocus();
             return;
         }
-
         if (password.length() < 4) {
             etPassword.setError(getString(R.string.short_password_error));
             etPassword.requestFocus();
             return;
         }
+
+        Integer ageInput = parseStrictInt(etAge.getText().toString());
+        if (ageInput == null || ageInput < MIN_AGE || ageInput > MAX_AGE) {
+            etAge.setError(getString(R.string.invalid_age_error));
+            etAge.requestFocus();
+            return;
+        }
+        final int age = ageInput;
+
+        boolean isImperial = spUnitSystem.getSelectedItemPosition() == 1;
+
+        Float heightInput = parseStrictFloat(etHeight.getText().toString());
+        float heightCmValue = heightInput == null ? -1f
+                : (isImperial ? heightInput * 2.54f : heightInput);
+        if (heightInput == null || heightCmValue < MIN_HEIGHT_CM || heightCmValue > MAX_HEIGHT_CM) {
+            etHeight.setError(getString(R.string.invalid_height_error));
+            etHeight.requestFocus();
+            return;
+        }
+        final int heightCm = Math.round(heightCmValue);
+
+        Float weightInput = parseStrictFloat(etWeight.getText().toString());
+        float weightKgValue = weightInput == null ? -1f
+                : (isImperial ? weightInput * 0.45359237f : weightInput);
+        if (weightInput == null || weightKgValue < MIN_WEIGHT_KG || weightKgValue > MAX_WEIGHT_KG) {
+            etWeight.setError(getString(R.string.invalid_weight_error));
+            etWeight.requestFocus();
+            return;
+        }
+        final float weightKg = weightKgValue;
+
+        float targetKg = getMetricTargetWeightKg(weightKg);
+        String gender = spGender.getSelectedItemPosition() == 1 ? "FEMALE" : "MALE";
+        String goal = spGoalType.getSelectedItemPosition() == 0
+                ? "LOSE"
+                : (spGoalType.getSelectedItemPosition() == 2 ? "GAIN" : "MAINTAIN");
 
         NutritionCalculator.PlanResult ref = buildCurrentReference();
 
@@ -304,54 +365,74 @@ public class RegisterActivity extends AppCompatActivity {
             return;
         }
 
-        float weightKg = getMetricWeightKg();
-        float targetKg = getMetricTargetWeightKg(weightKg);
-        int heightCm = Math.round(getMetricHeightCm());
-        int age = parseIntOr(etAge.getText().toString(), 25);
-        String gender = spGender.getSelectedItemPosition() == 1 ? "FEMALE" : "MALE";
-        String goal = spGoalType.getSelectedItemPosition() == 0
-                ? "LOSE"
-                : (spGoalType.getSelectedItemPosition() == 2 ? "GAIN" : "MAINTAIN");
+        NutritionCalculator.CustomEvalResult eval =
+                NutritionCalculator.evaluateCustomPlan(this, ref, weightKg, finalCal, finalWater);
+        tvPlanFeedback.setText(eval.message);
+        tvPlanFeedback.setTextColor(ContextCompat.getColor(
+                this, eval.isWarning ? R.color.jestra_danger : R.color.jestra_cyan));
 
-        boolean hasCustomBodyMetrics = !etWeight.getText().toString().trim().isEmpty();
-        if (hasCustomBodyMetrics) {
-            NutritionCalculator.CustomEvalResult eval =
-                    NutritionCalculator.evaluateCustomPlan(this, ref, weightKg, finalCal, finalWater);
-            tvPlanFeedback.setText(eval.message);
-            tvPlanFeedback.setTextColor(ContextCompat.getColor(
-                    this, eval.isWarning ? R.color.jestra_danger : R.color.jestra_cyan));
-        }
-
+        isRegistering = true;
         AppDatabase.databaseWriteExecutor.execute(() -> {
-            User existing = db.appDao().getUserByEmail(email);
-            if (existing != null) {
+            try {
+                User existing = db.appDao().getUserByEmail(email);
+                if (existing != null) {
+                    isRegistering = false;
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        etEmail.setError(getString(R.string.email_exists_error));
+                        etEmail.requestFocus();
+                    });
+                    return;
+                }
+
+                User newUser = new User(name, email, password,
+                        finalCal, finalProt, finalWater);
+                newUser.gender = gender;
+                newUser.age = age;
+                newUser.heightCm = heightCm;
+                newUser.weightKg = Math.round(weightKg * 10f) / 10f;
+                newUser.targetWeightKg = Math.round(targetKg * 10f) / 10f;
+                newUser.goalType = goal;
+
+                long newId;
+                try {
+                    newId = db.appDao().insertUser(newUser);
+                } catch (SQLiteConstraintException e) {
+                    isRegistering = false;
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        etEmail.setError(getString(R.string.email_exists_error));
+                        etEmail.requestFocus();
+                    });
+                    return;
+                }
+
+                if (newId == -1L) {
+                    isRegistering = false;
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        Toast.makeText(this, getString(R.string.register_failed_error),
+                                Toast.LENGTH_LONG).show();
+                    });
+                    return;
+                }
+
+                AppDatabase.seedDefaultUserData(db, (int) newId);
+
                 runOnUiThread(() -> {
-                    etEmail.setError(getString(R.string.email_exists_error));
-                    etEmail.requestFocus();
+                    if (isFinishing() || isDestroyed()) return;
+                    sessionManager.createLoginSession((int) newId, name, email);
+                    JestraWidgetProvider.refreshAllWidgets(this);
+
+                    Intent intent = new Intent(this, MainActivity.class);
+                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(intent);
+                    finish();
                 });
-                return;
+            } catch (Exception e) {
+                isRegistering = false;
+                throw e;
             }
-
-            User newUser = new User(name, email, password, finalCal, finalProt, finalWater);
-            newUser.gender = gender;
-            newUser.age = age;
-            newUser.heightCm = heightCm;
-            newUser.weightKg = Math.round(weightKg * 10f) / 10f;
-            newUser.targetWeightKg = Math.round(targetKg * 10f) / 10f;
-            newUser.goalType = goal;
-
-            long newId = db.appDao().insertUser(newUser);
-            AppDatabase.seedDefaultUserData(db.appDao(), (int) newId);
-
-            runOnUiThread(() -> {
-                sessionManager.createLoginSession((int) newId, name, email);
-                JestraWidgetProvider.refreshAllWidgets(RegisterActivity.this);
-
-                Intent intent = new Intent(RegisterActivity.this, MainActivity.class);
-                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                startActivity(intent);
-                finish();
-            });
         });
     }
 
@@ -362,6 +443,22 @@ public class RegisterActivity extends AppCompatActivity {
             if (imm != null) {
                 imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
             }
+        }
+    }
+
+    private Integer parseStrictInt(String s) {
+        try {
+            return Integer.parseInt(s.trim());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private Float parseStrictFloat(String s) {
+        try {
+            return Float.parseFloat(s.trim().replace(",", "."));
+        } catch (Exception e) {
+            return null;
         }
     }
 

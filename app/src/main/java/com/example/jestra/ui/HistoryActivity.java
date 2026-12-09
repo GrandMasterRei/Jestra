@@ -1,6 +1,7 @@
 package com.example.jestra.ui;
 
 import android.app.AlertDialog;
+import android.content.Context;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
@@ -38,12 +39,26 @@ public class HistoryActivity extends AppCompatActivity {
     private LiveData<List<DailyLog>> currentLiveData;
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(JestraWidgetProvider.getLocalizedContext(newBase));
+    }
+
+    private boolean isTurkish() {
+        return getResources().getConfiguration().getLocales().get(0).getLanguage().startsWith("tr");
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_history);
 
         SessionManager session = new SessionManager(this);
         userId = session.getUserId();
+        if (userId == -1) {
+            finish();
+            return;
+        }
+
+        setContentView(R.layout.activity_history);
         db = AppDatabase.getDatabase(this);
 
         tvSelectedDate = findViewById(R.id.tvSelectedDate);
@@ -64,11 +79,13 @@ public class HistoryActivity extends AppCompatActivity {
 
                     @Override
                     public void onDeleteLog(DailyLog log) {
+                        final Context appContext = getApplicationContext();
                         AppDatabase.databaseWriteExecutor.execute(() -> {
+                            if ("SKIPPED_MEAL".equals(log.category) && log.mealPlanId > 0) {
+                                AppDatabase.markMealManuallyRestored(appContext, log.mealPlanId);
+                            }
                             db.appDao().deleteLogById(log.id);
-                            JestraWidgetProvider.refreshAllWidgets(
-                                    HistoryActivity.this
-                            );
+                            JestraWidgetProvider.refreshAllWidgets(appContext);
                         });
                     }
                 }
@@ -103,6 +120,7 @@ public class HistoryActivity extends AppCompatActivity {
 
     // SEÇİLİ TARİHİN KAYITLARINI GÖZLEMLE
     private void observeSelectedDate() {
+        boolean isTr = isTurkish();
 
         String dbDate = new SimpleDateFormat(
                 "yyyy-MM-dd",
@@ -117,8 +135,9 @@ public class HistoryActivity extends AppCompatActivity {
                 Locale.getDefault()
         ).format(selectedCal.getTime());
 
+        String todayPrefix = isTr ? "Bugün • " : "Today • ";
         tvSelectedDate.setText(
-                isToday ? "Bugün • " + displayDate : displayDate
+                isToday ? todayPrefix + displayDate : displayDate
         );
 
         btnNextDay.setEnabled(!isToday);
@@ -154,7 +173,8 @@ public class HistoryActivity extends AppCompatActivity {
 
             tvDayTotals.setText(String.format(
                     Locale.US,
-                    "%d kcal  •  %.1fg Protein  •  %d ml Su",
+                    isTr ? "%d kcal  •  %.1fg Protein  •  %d ml Su"
+                            : "%d kcal  •  %.1fg Protein  •  %d ml Water",
                     cal,
                     prot,
                     water
@@ -162,8 +182,15 @@ public class HistoryActivity extends AppCompatActivity {
         });
     }
 
+    // Türkçe klavye "12,5" üretebilir; Double.parseDouble sadece "12.5" kabul eder
+    private double parseDecimal(String raw) throws NumberFormatException {
+        return Double.parseDouble(raw.trim().replace(',', '.'));
+    }
+
     // KAYIT DÜZENLEME
     private void showEditLogDialog(DailyLog log) {
+        boolean isTr = isTurkish();
+        final Context appContext = getApplicationContext();
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -172,16 +199,16 @@ public class HistoryActivity extends AppCompatActivity {
         if ("WATER".equals(log.category)) {
 
             EditText etWater = new EditText(this);
-            etWater.setHint("Su Miktarı (ml)");
+            etWater.setHint(isTr ? "Su Miktarı (ml)" : "Water Amount (ml)");
             etWater.setInputType(InputType.TYPE_CLASS_NUMBER);
             etWater.setText(String.valueOf(log.waterMl));
 
             layout.addView(etWater);
 
             new AlertDialog.Builder(this)
-                    .setTitle("Su Kaydını Düzenle")
+                    .setTitle(isTr ? "Su Kaydını Düzenle" : "Edit Water Log")
                     .setView(layout)
-                    .setPositiveButton("Kaydet", (d, w) -> {
+                    .setPositiveButton(isTr ? "Kaydet" : "Save", (d, w) -> {
 
                         int ml = log.waterMl;
 
@@ -195,30 +222,27 @@ public class HistoryActivity extends AppCompatActivity {
                         if (ml > 0) {
 
                             log.waterMl = ml;
-                            log.title = "Su (+" + ml + " ml)";
+                            log.title = (isTr ? "Su (+" : "Water (+") + ml + " ml)";
 
                             AppDatabase.databaseWriteExecutor.execute(() -> {
                                 db.appDao().updateLog(log);
-
-                                JestraWidgetProvider.refreshAllWidgets(
-                                        HistoryActivity.this
-                                );
+                                JestraWidgetProvider.refreshAllWidgets(appContext);
                             });
                         }
                     })
-                    .setNegativeButton("İptal", null)
+                    .setNegativeButton(isTr ? "İptal" : "Cancel", null)
                     .show();
 
         } else {
 
             EditText etTitle = new EditText(this);
-            etTitle.setHint("Öğün Adı");
+            etTitle.setHint(isTr ? "Öğün Adı" : "Meal Name");
             etTitle.setText(log.title);
 
             layout.addView(etTitle);
 
             EditText etCal = new EditText(this);
-            etCal.setHint("Kalori (kcal)");
+            etCal.setHint(isTr ? "Kalori (kcal)" : "Calories (kcal)");
             etCal.setInputType(InputType.TYPE_CLASS_NUMBER);
             etCal.setText(String.valueOf(log.calories));
 
@@ -235,9 +259,9 @@ public class HistoryActivity extends AppCompatActivity {
             layout.addView(etProt);
 
             new AlertDialog.Builder(this)
-                    .setTitle("Öğün Kaydını Düzenle")
+                    .setTitle(isTr ? "Öğün Kaydını Düzenle" : "Edit Meal Log")
                     .setView(layout)
-                    .setPositiveButton("Kaydet", (d, w) -> {
+                    .setPositiveButton(isTr ? "Kaydet" : "Save", (d, w) -> {
 
                         String title = etTitle.getText().toString().trim();
 
@@ -253,21 +277,16 @@ public class HistoryActivity extends AppCompatActivity {
                         }
 
                         try {
-                            log.protein = Double.parseDouble(
-                                    etProt.getText().toString().trim()
-                            );
-                        } catch (Exception ignored) {
+                            log.protein = parseDecimal(etProt.getText().toString());
+                        } catch (NumberFormatException ignored) {
                         }
 
                         AppDatabase.databaseWriteExecutor.execute(() -> {
                             db.appDao().updateLog(log);
-
-                            JestraWidgetProvider.refreshAllWidgets(
-                                    HistoryActivity.this
-                            );
+                            JestraWidgetProvider.refreshAllWidgets(appContext);
                         });
                     })
-                    .setNegativeButton("İptal", null)
+                    .setNegativeButton(isTr ? "İptal" : "Cancel", null)
                     .show();
         }
     }

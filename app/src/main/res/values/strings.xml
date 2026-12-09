@@ -1,4 +1,4 @@
-<resources>
+﻿<resources>
     <string name="app_name">Jestra</string>
     <string name="app_tagline">Nutrition and hydration, right on your home screen.</string>
 
@@ -48,7 +48,6 @@
     <!-- Unplanned Meal Dialog -->
     <string name="unplanned_meal_title">Unplanned Meal</string>
     <string name="meal_name_hint">Food or meal name</string>
-    <string name="calories_hint">kcal</string>
     <string name="protein_hint">Protein (g)</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
@@ -63,6 +62,7 @@
     <string name="one_tap_water_format">Default glass: +%1$d ml</string>
     <string name="change_btn">Change</string>
     <string name="daily_meals_header">Daily Meals</string>
+    <string name="reset_btn">Reset</string>
     <string name="add_meal_btn">+ Add</string>
     <string name="edit_contents_btn">Edit Items</string>
     <string name="skip_btn">Skip</string>
@@ -74,6 +74,9 @@
     <string name="delete_meal_title">Delete Meal</string>
     <string name="delete_meal_msg">Permanently remove %1$s from your plan?</string>
     <string name="delete_btn">Delete</string>
+    <string name="edit_btn">Edit</string>
+    <string name="remove_btn">Remove</string>
+    <string name="badge_meal">MEAL</string>
     <string name="diet_text_dialog_title">Diet Plan Text</string>
     <string name="diet_text_dialog_hint">Breakfast: 3 eggs, 2 slices bread\nLunch: 150g chicken, rice\nDinner: 2 bananas, yogurt</string>
     <string name="analyze_btn">Analyze</string>
@@ -100,7 +103,7 @@
     <string name="edit_schedule_btn">Edit Time Window</string>
     <string name="edit_schedule_title">Meal Time Window</string>
     <string name="search_food_section">Search Food &amp; Add by Weight</string>
-    <string name="search_food_hint">Search food...</string>
+    <string name="search_food_hint">Search food…</string>
     <string name="search_btn">Search</string>
     <string name="manual_food_btn">+ Add Custom Food</string>
     <string name="manual_food_title">Add Custom Food</string>
@@ -122,6 +125,10 @@
     <string name="password_min_hint">Password</string>
     <string name="name_required_error">Enter your name</string>
     <string name="email_exists_error">This email is already registered</string>
+    <string name="invalid_age_error">Enter a valid age (10–110)</string>
+    <string name="invalid_height_error">Enter a valid height (100–250 cm)</string>
+    <string name="invalid_weight_error">Enter a valid weight (30–300 kg)</string>
+    <string name="register_failed_error">Registration failed. Please try again.</string>
     <string name="body_metrics_header">Body Metrics &amp; Goal</string>
     <string name="unit_system_label">Unit System</string>
     <string name="unit_metric">Metric (cm / kg)</string>
@@ -169,18 +176,28 @@
     <string name="system_language_auto">System Language (Auto)</string>
 
     <!-- Widget & Quick Detail Card -->
-    <string name="widget_quick_food_btn">+ Food</string>
     <string name="quick_food_title">Nutrition &amp; Food</string>
-    <string name="quick_food_hint">Food name &amp; amount (200g, 2 pcs, 6 oz...)</string>
+    <string name="quick_food_hint">Food name &amp; amount (200g, 2 pcs, 6 oz…)</string>
     <string name="quick_food_calc_btn">Calculate &amp; Add</string>
     <string name="optional_calories_hint">kcal</string>
     <string name="quick_water_title">Hydration</string>
-    <string name="quick_water_hint">Custom ml</string>
     <string name="quick_water_add_btn">Add Water</string>
     <string name="quick_add_another_btn">Add Another</string>
     <string name="quick_done_btn">Done</string>
     <string name="quick_session_added_header">Added Just Now</string>
     <string name="quick_enter_kcal_hint">Food not in dictionary — enter kcal to add</string>
+    <string name="quick_barcode_btn">Barcode</string>
+    <string name="quick_barcode_scanning">Scanning barcode (%1$s)…</string>
+    <string name="quick_barcode_not_found">Barcode not found. Enter product name or calories.</string>
+    <string name="quick_barcode_matched">Barcode matched! Adjust portion or tap card to add:</string>
+    <string name="quick_cache_pick_hint">Quick pick from cache:</string>
+    <string name="quick_searching_db">Searching nutrition database…</string>
+    <string name="quick_portion_adjust_hint">Adjust portion or tap card to add:</string>
+    <string name="quick_select_product_hint">Select matching product (portion adjustable):</string>
+    <string name="quick_macro_detail_format">%1$s • Protein: %2$dg • Carbs: %3$dg • Fat: %4$dg</string>
+    <string name="quick_notif_macro_format">%1$d kcal • Protein: %2$dg • Carbs: %3$dg • Fat: %4$dg</string>
+    <string name="quick_add_kcal_format">Add +%1$d kcal</string>
+    <string name="quick_top_macro_summary">Protein: %1$d/%2$dg • Carbs: %3$dg • Fat: %4$dg</string>
     <string name="widget_cal_header">CALORIES</string>
     <string name="widget_water_header">HYDRATION</string>
     <string name="widget_protein_format">%1$dg / %2$dg Protein</string>
@@ -199,6 +216,7 @@
     <string name="calc_weeks_lose">Estimated time to lose %1$.1f kg: ~%2$d weeks (BMR: %3$d kcal)</string>
     <string name="calc_weeks_gain">Estimated time to gain %1$.1f kg: ~%2$d weeks (BMR: %3$d kcal)</string>
     <string name="calc_maintain_msg">Weight maintenance plan • Basal Metabolic Rate: %1$d kcal</string>
+    <string name="warn_goal_weight_mismatch">Note: Goal direction was aligned with your target weight (%1$.1f kg).</string>
     <string name="warn_cal_below_bmr">Warning: Calorie target is below your BMR (%1$d kcal) and may cause muscle loss.</string>
     <string name="warn_cal_too_high">Warning: Calorie target is far above your daily need (%1$d kcal) and may cause rapid fat gain.</string>
     <string name="warn_water_low">Warning: Water target is low for your weight (%1$d ml recommended).</string>
@@ -212,4 +230,30 @@
     <string name="settings_recalc_save_btn">Calculate &amp; Save</string>
     <string name="values_gt_zero_toast">Targets must be greater than 0</string>
     <string name="min_cal_water_toast">Calories must be at least 800 kcal and water at least 500 ml</string>
+
+    <!-- Formatted Units & Labels -->
+    <string name="kcal_value_format">%1$d kcal</string>
+    <string name="grams_value_format">%1$d g</string>
+    <string name="ml_value_format">%1$d ml</string>
+    <string name="water_plus_ml_format">+%1$d ml</string>
+    <string name="goal_kcal_format">/ %1$d kcal</string>
+    <string name="goal_ml_format">/ %1$d ml</string>
+    <string name="percent_label_format">%1$d%% • %2$s</string>
+    <string name="bullet_pair_format">%1$s • %2$s</string>
+    <string name="food_item_name_grams_format">%1$s (%2$sg)</string>
+    <string name="language_turkish">Türkçe</string>
+    <string name="language_english">English</string>
+
+    <!-- Non-translatable Symbols & Widget Defaults -->
+    <string name="unit_kcal" translatable="false">kcal</string>
+    <string name="unit_ml" translatable="false">ml</string>
+    <string name="symbol_close" translatable="false">✕</string>
+    <string name="symbol_dropdown" translatable="false">▾</string>
+    <string name="symbol_undo" translatable="false">↺</string>
+    <string name="widget_brand_title" translatable="false">JESTRA</string>
+    <string name="widget_default_zero" translatable="false">0</string>
+    <string name="widget_default_cal_goal" translatable="false">/ 2200 kcal</string>
+    <string name="widget_default_protein_goal" translatable="false">0g / 150g Protein</string>
+    <string name="widget_default_water_zero" translatable="false">0 ml</string>
+    <string name="widget_default_water_goal" translatable="false">/ 2500 ml</string>
 </resources>

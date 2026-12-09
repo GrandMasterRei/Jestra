@@ -11,7 +11,7 @@
         android:required="false" />
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -33,7 +33,8 @@
 
         <activity
             android:name=".ui.RegisterActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".ui.MainActivity"
@@ -41,7 +42,8 @@
 
         <activity
             android:name=".ui.TemplatesActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".ui.HistoryActivity"
@@ -49,35 +51,34 @@
 
         <activity
             android:name=".ui.MealDetailActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".ui.SettingsActivity"
-            android:exported="false" />
-
-        <!-- Ana uygulamayı öne çekmeden açılır ve BarcodeScannerActivity sonucunu güvenle alır -->
-        <activity
-            android:name=".ui.WidgetQuickAddActivity"
-            android:excludeFromRecents="true"
             android:exported="false"
-            android:launchMode="singleTask"
-            android:taskAffinity="com.example.jestra.quickadd"
-            android:theme="@style/Theme.Jestra.Overlay" />
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".ui.BarcodeScannerActivity"
             android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.AppCompat.NoActionBar" />
+            android:theme="@style/Theme.AppCompat.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.WidgetQuickAddActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Jestra.Overlay"
+            android:windowSoftInputMode="adjustResize" />
 
         <receiver
             android:name=".widget.JestraWidgetProvider"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.example.jestra.widget.ACTION_ADD_WATER" />
-                <action android:name="com.example.jestra.widget.ACTION_LOG_MEAL" />
-                <action android:name="com.example.jestra.widget.ACTION_UNDO_LAST" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

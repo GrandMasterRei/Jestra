@@ -2,7 +2,6 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/jestra_alabaster"
     android:fitsSystemWindows="true">
 
     <LinearLayout
@@ -93,6 +92,7 @@
                     android:background="@drawable/bg_input_field"
                     android:hint="@string/search_food_hint"
                     android:imeOptions="actionSearch"
+                    android:importantForAutofill="no"
                     android:inputType="text|textCapSentences"
                     android:maxLines="1"
                     android:paddingHorizontal="14dp"

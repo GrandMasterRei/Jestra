@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/jestra_alabaster"
     android:fitsSystemWindows="true">
 
     <LinearLayout
@@ -60,9 +60,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
-                    android:text="70.0 kg → 70.0 kg"
                     android:textColor="@color/jestra_text_primary"
-                    android:textSize="14sp" />
+                    android:textSize="14sp"
+                    tools:text="70.0 kg → 70.0 kg" />
             </LinearLayout>
 
             <View
@@ -147,9 +147,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
-                    android:text="2200 kcal"
                     android:textColor="@color/jestra_coral"
-                    android:textSize="14sp" />
+                    android:textSize="14sp"
+                    tools:text="2200 kcal" />
             </LinearLayout>
 
             <View
@@ -177,9 +177,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
-                    android:text="150 g"
                     android:textColor="@color/jestra_text_primary"
-                    android:textSize="14sp" />
+                    android:textSize="14sp"
+                    tools:text="150 g" />
             </LinearLayout>
 
             <View
@@ -208,9 +208,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
-                    android:text="2500 ml"
                     android:textColor="@color/jestra_cyan"
-                    android:textSize="14sp" />
+                    android:textSize="14sp"
+                    tools:text="2500 ml" />
             </LinearLayout>
 
             <Button

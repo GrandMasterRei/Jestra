@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widgetRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_widget_container"
-    android:orientation="vertical"
     android:padding="12dp">
 
     <!-- ÜST BAR: MARKA + GİRİŞ VEYA SIRADAKİ ÖĞÜN + GERİ AL -->
     <LinearLayout
+        android:id="@+id/widgetTopBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_alignParentTop="true"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -26,7 +27,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:letterSpacing="0.08"
-            android:text="JESTRA"
+            android:text="@string/widget_brand_title"
             android:textColor="#94A3B8"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -66,7 +67,7 @@
             android:layout_marginStart="6dp"
             android:background="@drawable/bg_widget_pill"
             android:gravity="center"
-            android:text="↺"
+            android:text="@string/symbol_undo"
             android:textColor="#FFFFFF"
             android:textSize="13sp"
             android:textStyle="bold"
@@ -77,9 +78,10 @@
     <LinearLayout
         android:id="@+id/layoutWidgetLoggedOutBody"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
+        android:layout_height="match_parent"
+        android:layout_below="@id/widgetTopBar"
+        android:layout_alignParentBottom="true"
         android:layout_marginTop="10dp"
-        android:layout_weight="1"
         android:background="@drawable/bg_widget_bento_card"
         android:gravity="center"
         android:orientation="vertical"
@@ -100,38 +102,40 @@
     <LinearLayout
         android:id="@+id/layoutWidgetLoggedInBody"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
+        android:layout_height="match_parent"
+        android:layout_below="@id/widgetTopBar"
+        android:layout_alignParentBottom="true"
         android:layout_marginTop="10dp"
-        android:layout_weight="1"
         android:baselineAligned="false"
         android:orientation="horizontal">
 
-        <!-- SOL BENTO KARTI: KALORİ & PROTEİN (BAŞLIK SU KARTI İLE AYNI HİZADA ÜSTTE) -->
-        <LinearLayout
+        <!-- SOL BENTO KARTI: KALORİ & PROTEİN -->
+        <RelativeLayout
             android:id="@+id/cardWidgetCalories"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="8dp"
-            android:layout_weight="1.32"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1.22"
             android:background="@drawable/bg_widget_bento_card"
-            android:orientation="vertical"
-            android:paddingHorizontal="13dp"
+            android:paddingHorizontal="10dp"
             android:paddingVertical="10dp">
 
             <TextView
                 android:id="@+id/tvWidgetCalHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_alignParentTop="true"
                 android:letterSpacing="0.06"
                 android:text="@string/widget_cal_header"
                 android:textColor="#FB7185"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
+                android:layout_height="match_parent"
+                android:layout_below="@id/tvWidgetCalHeader"
+                android:layout_alignParentBottom="true"
                 android:gravity="center_vertical"
                 android:orientation="vertical">
 
@@ -146,19 +150,19 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:includeFontPadding="false"
-                        android:text="0"
+                        android:text="@string/widget_default_zero"
                         android:textColor="#FFFFFF"
-                        android:textSize="24sp"
+                        android:textSize="23sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/tvWidgetCalorieGoal"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="5dp"
+                        android:layout_marginStart="4dp"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="/ 2200 kcal"
+                        android:text="@string/widget_default_cal_goal"
                         android:textColor="#94A3B8"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -180,45 +184,47 @@
                     android:layout_marginTop="6dp"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="0g / 150g Protein"
+                    android:text="@string/widget_default_protein_goal"
                     android:textColor="#94A3B8"
-                    android:textSize="10sp" />
+                    android:textSize="11sp" />
             </LinearLayout>
-        </LinearLayout>
+        </RelativeLayout>
 
         <!-- SAĞ BENTO KARTI: SU TAKİBİ -->
-        <LinearLayout
+        <RelativeLayout
             android:id="@+id/cardWidgetWater"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
+            android:layout_weight="1.08"
             android:background="@drawable/bg_widget_bento_card"
-            android:orientation="vertical"
-            android:paddingHorizontal="13dp"
+            android:paddingHorizontal="10dp"
             android:paddingVertical="10dp">
 
             <TextView
                 android:id="@+id/tvWidgetWaterHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_alignParentTop="true"
                 android:letterSpacing="0.06"
                 android:text="@string/widget_water_header"
                 android:textColor="#38BDF8"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
+                android:layout_height="match_parent"
+                android:layout_below="@id/tvWidgetWaterHeader"
+                android:layout_alignParentBottom="true"
                 android:layout_marginTop="6dp"
-                android:layout_weight="1"
+                android:baselineAligned="false"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <FrameLayout
                     android:id="@+id/btnWidgetWaterQuickDrop"
-                    android:layout_width="36dp"
-                    android:layout_height="45dp">
+                    android:layout_width="28dp"
+                    android:layout_height="36dp">
 
                     <ProgressBar
                         android:id="@+id/pbWidgetWaterDroplet"
@@ -238,10 +244,9 @@
                 </FrameLayout>
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="9dp"
-                    android:layout_weight="1"
+                    android:layout_marginStart="7dp"
                     android:orientation="vertical">
 
                     <TextView
@@ -250,9 +255,9 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="0 ml"
+                        android:text="@string/widget_default_water_zero"
                         android:textColor="#FFFFFF"
-                        android:textSize="15sp"
+                        android:textSize="13sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -262,11 +267,11 @@
                         android:layout_marginTop="2dp"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="/ 2500 ml"
+                        android:text="@string/widget_default_water_goal"
                         android:textColor="#94A3B8"
-                        android:textSize="10sp" />
+                        android:textSize="11sp" />
                 </LinearLayout>
             </LinearLayout>
-        </LinearLayout>
+        </RelativeLayout>
     </LinearLayout>
-</LinearLayout>
+</RelativeLayout>

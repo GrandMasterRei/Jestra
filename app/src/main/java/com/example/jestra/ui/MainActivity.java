@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.InputFilter;
 import android.text.InputType;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -41,14 +42,15 @@ public class MainActivity extends AppCompatActivity {
 
     private SessionManager sessionManager;
     private AppDatabase db;
-    private int userId;
+    private int userId = -1;
 
     private TextView tvCalorieCurrent, tvCalorieSummary, tvCalorieRemaining;
     private TextView tvProteinSummary, tvWaterSummary;
     private TextView tvActiveMealStatus, tvActiveQuickStatus;
     private ProgressBar pbCalorie, pbProtein, pbWater;
 
-    private User currentUser;
+    private volatile User currentUser;
+    private volatile boolean isDialogSaving = false;
     private List<MealPlan> cachedMeals = new ArrayList<>();
     private List<DailyLog> cachedTodayLogs = new ArrayList<>();
 
@@ -112,7 +114,7 @@ public class MainActivity extends AppCompatActivity {
 
         findViewById(R.id.btnLogout).setOnClickListener(v -> {
             sessionManager.logout();
-            JestraWidgetProvider.refreshAllWidgets(this);
+            JestraWidgetProvider.refreshAllWidgets(getApplicationContext());
             redirectToLogin();
         });
 
@@ -126,29 +128,35 @@ public class MainActivity extends AppCompatActivity {
             refreshDashboardUI();
         });
 
-        JestraWidgetProvider.refreshAllWidgets(this);
+        JestraWidgetProvider.refreshAllWidgets(getApplicationContext());
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (userId == -1) {
+        if (isFinishing()) return;
+        if (db == null || userId == -1) {
             redirectToLogin();
             return;
         }
+        final Context appContext = getApplicationContext();
         AppDatabase.databaseWriteExecutor.execute(() -> {
             User user = db.appDao().getUserById(userId);
             if (user == null) {
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
                     sessionManager.logout();
-                    JestraWidgetProvider.refreshAllWidgets(MainActivity.this);
+                    JestraWidgetProvider.refreshAllWidgets(appContext);
                     redirectToLogin();
                 });
                 return;
             }
-            AppDatabase.syncDefaultNamesForUser(MainActivity.this, db.appDao(), userId);
+            AppDatabase.syncDefaultNamesForUser(appContext, db.appDao(), userId);
             currentUser = user;
-            runOnUiThread(this::refreshDashboardUI);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                refreshDashboardUI();
+            });
         });
     }
 
@@ -247,6 +255,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showUnplannedEntryDialog() {
+        if (isDialogSaving) return;
+
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(48, 24, 48, 12);
@@ -254,30 +264,42 @@ public class MainActivity extends AppCompatActivity {
         EditText etTitle = new EditText(this);
         etTitle.setHint(getString(R.string.meal_name_hint));
         etTitle.setMaxLines(1);
+        etTitle.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
         etTitle.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         layout.addView(etTitle);
 
         EditText etCal = new EditText(this);
         etCal.setHint(getString(R.string.optional_calories_hint));
         etCal.setInputType(InputType.TYPE_CLASS_NUMBER);
+        etCal.setFilters(new InputFilter[]{new InputFilter.LengthFilter(5)});
         layout.addView(etCal);
 
         EditText etProt = new EditText(this);
         etProt.setHint(getString(R.string.protein_hint));
         etProt.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etProt.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
         layout.addView(etProt);
 
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.unplanned_meal_title))
                 .setView(layout)
                 .setPositiveButton(getString(R.string.save), (d, w) -> {
+                    if (isDialogSaving) return;
+                    isDialogSaving = true;
+
                     String rawTitle = etTitle.getText().toString().trim();
                     if (rawTitle.isEmpty()) rawTitle = getString(R.string.unplanned_meal_title);
 
                     int parsedCal = 0;
                     double parsedProt = 0.0;
                     try { parsedCal = Integer.parseInt(etCal.getText().toString().trim()); } catch (Exception ignored) {}
-                    try { parsedProt = Double.parseDouble(etProt.getText().toString().trim()); } catch (Exception ignored) {}
+                    try {
+                        parsedProt = Double.parseDouble(etProt.getText().toString().trim().replace(',', '.'));
+                        if (parsedProt < 0) parsedProt = 0.0;
+                        if (parsedProt > 1000) parsedProt = 1000.0;
+                    } catch (Exception ignored) {}
+
+                    if (parsedCal > 10000) parsedCal = 10000;
 
                     final String queryTitle = rawTitle;
                     final int manualCal = parsedCal;
@@ -306,6 +328,7 @@ public class MainActivity extends AppCompatActivity {
                         }
 
                         if (finalCal <= 0) {
+                            isDialogSaving = false;
                             runOnUiThread(() -> {
                                 if (!isFinishing() && !isDestroyed()) {
                                     Toast.makeText(this, getString(R.string.calorie_gt_zero), Toast.LENGTH_SHORT).show();
@@ -321,24 +344,28 @@ public class MainActivity extends AppCompatActivity {
                         final double commitFat = finalFat;
 
                         AppDatabase.databaseWriteExecutor.execute(() -> {
-                            DailyLog log = new DailyLog(
-                                    userId, -1, commitTitle, "MEAL",
-                                    commitCal, commitProt, commitCarbs, commitFat, 0,
-                                    System.currentTimeMillis(), AppDatabase.getTodayDateString()
-                            );
-                            db.appDao().insertLog(log);
-                            SoundHelper.playCategorySound(appContext, "MEAL");
+                            try {
+                                DailyLog log = new DailyLog(
+                                        userId, -1, commitTitle, "MEAL",
+                                        commitCal, commitProt, commitCarbs, commitFat, 0,
+                                        System.currentTimeMillis(), AppDatabase.getTodayDateString()
+                                );
+                                db.appDao().insertLog(log);
+                                SoundHelper.playCategorySound(appContext, "MEAL");
 
-                            String notifBody = (commitCarbs > 0 || commitFat > 0)
-                                    ? (isTr
-                                    ? String.format(Locale.US, "%d kcal • Protein: %dg • Karb: %dg • Yağ: %dg",
-                                    commitCal, Math.round(commitProt), Math.round(commitCarbs), Math.round(commitFat))
-                                    : String.format(Locale.US, "%d kcal • Protein: %dg • Carbs: %dg • Fat: %dg",
-                                    commitCal, Math.round(commitProt), Math.round(commitCarbs), Math.round(commitFat)))
-                                    : String.format(Locale.US, "%d kcal • Protein: %.1fg", commitCal, commitProt);
+                                String notifBody = (commitCarbs > 0 || commitFat > 0)
+                                        ? (isTr
+                                        ? String.format(Locale.US, "%d kcal \u2022 Protein: %dg \u2022 Karb: %dg \u2022 Ya\u011f: %dg",
+                                        commitCal, Math.round(commitProt), Math.round(commitCarbs), Math.round(commitFat))
+                                        : String.format(Locale.US, "%d kcal \u2022 Protein: %dg \u2022 Carbs: %dg \u2022 Fat: %dg",
+                                        commitCal, Math.round(commitProt), Math.round(commitCarbs), Math.round(commitFat)))
+                                        : String.format(Locale.US, "%d kcal \u2022 Protein: %.1fg", commitCal, commitProt);
 
-                            NotificationHelper.sendLogNotification(appContext, commitTitle, notifBody);
-                            JestraWidgetProvider.refreshAllWidgets(appContext);
+                                NotificationHelper.sendLogNotification(appContext, commitTitle, notifBody);
+                                JestraWidgetProvider.refreshAllWidgets(appContext);
+                            } finally {
+                                isDialogSaving = false;
+                            }
                         });
                     });
                 })

@@ -22,19 +22,21 @@ public class NotificationHelper {
     private static final String CHANNEL_ID = "jestra_silent_log_channel_v2";
 
     public static void sendLogNotification(Context context, String title, String message) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID,
-                    "Jestra Sessiz Kayıt Geçmişi",
-                    NotificationManager.IMPORTANCE_LOW
-            );
-            channel.setSound(null, null);
-            channel.enableVibration(false);
+        if (context == null) {
+            return;
+        }
 
-            NotificationManager manager = context.getSystemService(NotificationManager.class);
-            if (manager != null) {
-                manager.createNotificationChannel(channel);
-            }
+        NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID,
+                "Jestra Sessiz Kayıt Geçmişi",
+                NotificationManager.IMPORTANCE_LOW
+        );
+        channel.setSound(null, null);
+        channel.enableVibration(false);
+
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager != null) {
+            manager.createNotificationChannel(channel);
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

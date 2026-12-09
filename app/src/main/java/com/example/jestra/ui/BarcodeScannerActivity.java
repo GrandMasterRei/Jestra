@@ -1,4 +1,3 @@
-
 package com.example.jestra.ui;
 
 import android.Manifest;
@@ -56,6 +55,7 @@ public class BarcodeScannerActivity extends AppCompatActivity {
     public static final String EXTRA_SCANNED_BARCODE = "EXTRA_SCANNED_BARCODE";
 
     private PreviewView previewView;
+    private ProcessCameraProvider cameraProvider;
     private Camera activeCamera;
     private BarcodeScanner barcodeScanner;
     private ExecutorService analysisExecutor;
@@ -300,15 +300,16 @@ public class BarcodeScannerActivity extends AppCompatActivity {
                 ProcessCameraProvider.getInstance(this);
 
         cameraProviderFuture.addListener(() -> {
+            // Activity kapanıyorsa kamera bağlamaya çalışma
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+
             try {
-                ProcessCameraProvider cameraProvider =
-                        cameraProviderFuture.get();
+                cameraProvider = cameraProviderFuture.get();
 
                 Preview preview = new Preview.Builder().build();
-
-                preview.setSurfaceProvider(
-                        previewView.getSurfaceProvider()
-                );
+                preview.setSurfaceProvider(previewView.getSurfaceProvider());
 
                 ImageAnalysis imageAnalysis =
                         new ImageAnalysis.Builder()
@@ -317,10 +318,7 @@ public class BarcodeScannerActivity extends AppCompatActivity {
                                 )
                                 .build();
 
-                imageAnalysis.setAnalyzer(
-                        analysisExecutor,
-                        this::analyzeFrame
-                );
+                imageAnalysis.setAnalyzer(analysisExecutor, this::analyzeFrame);
 
                 cameraProvider.unbindAll();
 
@@ -332,9 +330,10 @@ public class BarcodeScannerActivity extends AppCompatActivity {
                 );
 
             } catch (Exception e) {
+                boolean isTr = Locale.getDefault().getLanguage().startsWith("tr");
                 Toast.makeText(
                         this,
-                        "Kamera başlatılamadı: " + e.getMessage(),
+                        (isTr ? "Kamera başlatılamadı: " : "Failed to start camera: ") + e.getMessage(),
                         Toast.LENGTH_LONG
                 ).show();
             }
@@ -355,38 +354,47 @@ public class BarcodeScannerActivity extends AppCompatActivity {
             return;
         }
 
-        InputImage inputImage = InputImage.fromMediaImage(
-                mediaImage,
-                imageProxy.getImageInfo().getRotationDegrees()
-        );
+        InputImage inputImage;
+        try {
+            inputImage = InputImage.fromMediaImage(
+                    mediaImage,
+                    imageProxy.getImageInfo().getRotationDegrees()
+            );
+        } catch (Exception e) {
+            // Kare kapatılmazsa analyzer tıkanır, bu yüzden burada da kapat
+            imageProxy.close();
+            return;
+        }
 
-        barcodeScanner.process(inputImage)
-                .addOnSuccessListener(barcodes -> {
-                    if (isBarcodeCaptured.get()) {
-                        return;
-                    }
+        try {
+            barcodeScanner.process(inputImage)
+                    .addOnSuccessListener(barcodes -> {
+                        if (isBarcodeCaptured.get()) {
+                            return;
+                        }
 
-                    for (Barcode barcode : barcodes) {
-                        String raw = barcode.getRawValue();
+                        for (Barcode barcode : barcodes) {
+                            String raw = barcode.getRawValue();
 
-                        if (raw != null) {
-                            String digits = raw
-                                    .replaceAll("[^0-9]", "")
-                                    .trim();
+                            if (raw != null) {
+                                String digits = raw
+                                        .replaceAll("[^0-9]", "")
+                                        .trim();
 
-                            if (digits.length() >= 6
-                                    && isBarcodeCaptured.compareAndSet(
-                                    false, true
-                            )) {
-                                runOnUiThread(
-                                        () -> deliverBarcodeResult(digits)
-                                );
-                                break;
+                                if (digits.length() >= 6
+                                        && isBarcodeCaptured.compareAndSet(false, true)) {
+                                    runOnUiThread(
+                                            () -> deliverBarcodeResult(digits)
+                                    );
+                                    break;
+                                }
                             }
                         }
-                    }
-                })
-                .addOnCompleteListener(task -> imageProxy.close());
+                    })
+                    .addOnCompleteListener(task -> imageProxy.close());
+        } catch (Exception e) {
+            imageProxy.close();
+        }
     }
 
     private void deliverBarcodeResult(String barcodeDigits) {
@@ -420,6 +428,11 @@ public class BarcodeScannerActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        // Önce kamera bağlarını kopar: analyzer artık yeni kare göndermez
+        if (cameraProvider != null) {
+            cameraProvider.unbindAll();
+        }
+
         if (barcodeScanner != null) {
             barcodeScanner.close();
         }
