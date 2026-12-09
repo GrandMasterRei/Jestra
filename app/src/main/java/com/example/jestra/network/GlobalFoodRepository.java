@@ -4,6 +4,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.LruCache;
 
+import androidx.annotation.WorkerThread;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -86,9 +88,13 @@ public class GlobalFoodRepository {
         }
 
         public FoodMatch withCustomAmount(double gramsOrMl, String unitSuffix) {
-            double safeAmount = Math.max(1.0, gramsOrMl);
+            // NaN ve sonsuz değerler Math.max'tan geçince bozulur, önce temizle
+            double sanitized = (Double.isNaN(gramsOrMl) || Double.isInfinite(gramsOrMl)) ? 1.0 : gramsOrMl;
+            double safeAmount = Math.max(1.0, sanitized);
             double ratio = safeAmount / 100.0;
             String label = Math.round(safeAmount) + " " + (unitSuffix != null ? unitSuffix : "g");
+            // 0 kcal'lik ürünlerde (şekersiz kahve, diyet içecek) kalori 1'e yükseltilmez
+            int scaledCal = (kcalPer100 <= 0) ? 0 : Math.max(1, (int) Math.round(kcalPer100 * ratio));
             return new FoodMatch(
                     barcode,
                     displayName,
@@ -98,7 +104,7 @@ public class GlobalFoodRepository {
                     fatPer100,
                     servingQuantity,
                     servingLabel,
-                    Math.max(1, (int) Math.round(kcalPer100 * ratio)),
+                    scaledCal,
                     round1(proteinPer100 * ratio),
                     round1(carbsPer100 * ratio),
                     round1(fatPer100 * ratio),
@@ -263,6 +269,7 @@ public class GlobalFoodRepository {
         return loaded;
     }
 
+    @WorkerThread
     public static FoodMatch lookupBarcodeSync(Context context, String rawBarcode) {
         if (rawBarcode == null) return null;
         String barcode = rawBarcode.replaceAll("[^0-9]", "").trim();
@@ -297,10 +304,18 @@ public class GlobalFoodRepository {
                 FoodSearchResponse.ProductItem candidate = completed.get();
                 if (candidate != null && candidate.nutriments != null && candidate.getBestName() != null) {
                     double srv = candidate.getResolvedServingGramsOrMl();
-                    if (candidate.nutriments.getResolvedKcalPer100(srv) > 0) {
-                        resolvedItem = candidate;
-                        break;
+                    double kcal = candidate.nutriments.getResolvedKcalPer100(srv);
+                    double protein = candidate.nutriments.getResolvedProteinPer100(srv);
+                    double carbs = candidate.nutriments.getResolvedCarbsPer100();
+                    double fat = candidate.nutriments.getResolvedFatPer100();
+                    String rawName = candidate.getBestName();
+                    // Eksik/bozuk veri satırlarını ele, ancak geçerli isimli 0 kcal içecekleri koru
+                    boolean hasAnyMacro = protein > 0 || carbs > 0 || fat > 0;
+                    if (kcal <= 0 && !hasAnyMacro && (rawName == null || rawName.trim().length() < 3)) {
+                        continue;
                     }
+                    resolvedItem = candidate;
+                    break;
                 }
             }
         } catch (Exception ignored) {
@@ -356,6 +371,7 @@ public class GlobalFoodRepository {
         return filterRamIndex(source, parsed, new HashSet<>(), maxResults);
     }
 
+    @WorkerThread
     public static List<FoodMatch> searchGlobalFoodsSync(Context context, String rawUserQuery, int maxResults) {
         List<FoodMatch> results = new ArrayList<>();
         if (rawUserQuery == null || rawUserQuery.trim().isEmpty()) return results;
@@ -427,7 +443,15 @@ public class GlobalFoodRepository {
 
             double srvGrams = item.getResolvedServingGramsOrMl();
             double kcal100 = item.nutriments.getResolvedKcalPer100(srvGrams);
-            if (kcal100 <= 0) continue;
+            double protein = item.nutriments.getResolvedProteinPer100(srvGrams);
+            double carbs = item.nutriments.getResolvedCarbsPer100();
+            double fat = item.nutriments.getResolvedFatPer100();
+            String rawName = name;
+            // Eksik/bozuk veri satırlarını ele, ancak geçerli isimli 0 kcal içecekleri koru
+            boolean hasAnyMacro = protein > 0 || carbs > 0 || fat > 0;
+            if (kcal100 <= 0 && !hasAnyMacro && (rawName == null || rawName.trim().length() < 3)) {
+                continue;
+            }
 
             String barcode = (item.code != null) ? item.code.trim() : "";
             if (!barcode.isEmpty()) {
@@ -515,7 +539,7 @@ public class GlobalFoodRepository {
         }
 
         double ratio = totalGrams / 100.0;
-        int calcCal = Math.max(1, (int) Math.round(matchedRef.kcal100 * ratio));
+        int calcCal = (matchedRef.kcal100 <= 0) ? 0 : Math.max(1, (int) Math.round(matchedRef.kcal100 * ratio));
         double calcProt = round1(matchedRef.prot100 * ratio);
         double calcCarbs = round1(matchedRef.carb100 * ratio);
         double calcFat = round1(matchedRef.fat100 * ratio);
@@ -617,7 +641,7 @@ public class GlobalFoodRepository {
             portionText = "100g/ml";
         }
 
-        int calcCal = Math.max(1, (int) Math.round(kcalPer100 * ratio));
+        int calcCal = (kcalPer100 <= 0) ? 0 : Math.max(1, (int) Math.round(kcalPer100 * ratio));
         double calcProt = round1(proteinPer100 * ratio);
         double calcCarbs = round1(carbsPer100 * ratio);
         double calcFat = round1(fatPer100 * ratio);

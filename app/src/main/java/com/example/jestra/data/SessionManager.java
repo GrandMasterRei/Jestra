@@ -1,3 +1,4 @@
+
 package com.example.jestra.data;
 
 import android.content.Context;
@@ -14,7 +15,8 @@ public class SessionManager {
     private final SharedPreferences prefs;
 
     public SessionManager(Context context) {
-        prefs = context.getApplicationContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        prefs = context.getApplicationContext()
+                .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
     }
 
     public void createLoginSession(int userId, String userName) {
@@ -22,7 +24,8 @@ public class SessionManager {
                 .putBoolean(KEY_IS_LOGGED_IN, true)
                 .putInt(KEY_USER_ID, userId)
                 .putString(KEY_USER_NAME, userName != null ? userName : "")
-                .commit();
+                .remove(KEY_USER_EMAIL)
+                .apply();
     }
 
     public void createLoginSession(int userId, String userName, String email) {
@@ -31,7 +34,7 @@ public class SessionManager {
                 .putInt(KEY_USER_ID, userId)
                 .putString(KEY_USER_NAME, userName != null ? userName : "")
                 .putString(KEY_USER_EMAIL, email != null ? email : "")
-                .commit();
+                .apply();
     }
 
     public boolean isLoggedIn() {
@@ -47,6 +50,6 @@ public class SessionManager {
     }
 
     public void logout() {
-        prefs.edit().clear().commit();
+        prefs.edit().clear().apply();
     }
 }

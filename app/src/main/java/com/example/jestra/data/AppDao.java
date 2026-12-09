@@ -1,5 +1,6 @@
 package com.example.jestra.data;
 
+import androidx.annotation.WorkerThread;
 import androidx.lifecycle.LiveData;
 import androidx.room.Dao;
 import androidx.room.Delete;
@@ -23,22 +24,22 @@ public interface AppDao {
 
     // --- KULLANICI ---
     @Insert
-    long insertUser(User user);
+    long insertUser(User user);   // e-posta çakışırsa SQLiteConstraintException fırlatır; yakala
 
     @Update
     void updateUser(User user);
 
-    @Query("SELECT * FROM users WHERE email = :email AND password = :password LIMIT 1")
-    User login(String email, String password);
+    @WorkerThread
+    @Query("SELECT * FROM users WHERE LOWER(email) = LOWER(:email) LIMIT 1")
+    User getUserByEmail(String email);
 
-    @Query("SELECT * FROM users WHERE email = :email LIMIT 1")
-    User checkEmailExists(String email);
-
+    @WorkerThread
     @Query("SELECT * FROM users WHERE id = :userId LIMIT 1")
     User getUserById(int userId);
 
-    @Query("SELECT * FROM users WHERE email = :email LIMIT 1")
-    User getUserByEmail(String email);
+    @WorkerThread
+    @Query("SELECT * FROM users WHERE LOWER(email) = LOWER(:email) LIMIT 1")
+    User checkEmailExists(String email);
 
     // --- HIZLI TETİKLEYİCİLER (SU & RUTİN) ---
     @Insert
@@ -50,6 +51,7 @@ public interface AppDao {
     @Query("SELECT * FROM quick_triggers WHERE userId = :userId")
     LiveData<List<QuickTrigger>> getQuickTriggersLive(int userId);
 
+    @WorkerThread
     @Query("SELECT * FROM quick_triggers WHERE userId = :userId")
     List<QuickTrigger> getQuickTriggersSync(int userId);
 
@@ -69,9 +71,11 @@ public interface AppDao {
     @Query("SELECT * FROM meal_plans WHERE userId = :userId ORDER BY mealOrder ASC")
     LiveData<List<MealPlan>> getMealPlansLive(int userId);
 
+    @WorkerThread
     @Query("SELECT * FROM meal_plans WHERE userId = :userId ORDER BY mealOrder ASC")
     List<MealPlan> getMealPlansSync(int userId);
 
+    @WorkerThread
     @Query("SELECT * FROM meal_plans WHERE id = :mealPlanId LIMIT 1")
     MealPlan getMealPlanById(int mealPlanId);
 
@@ -88,6 +92,7 @@ public interface AppDao {
     @Query("SELECT * FROM meal_items WHERE mealPlanId = :mealPlanId ORDER BY id ASC")
     LiveData<List<MealItem>> getMealItemsLive(int mealPlanId);
 
+    @WorkerThread
     @Query("SELECT * FROM meal_items WHERE mealPlanId = :mealPlanId")
     List<MealItem> getMealItemsSync(int mealPlanId);
 
@@ -95,6 +100,7 @@ public interface AppDao {
     @Update
     void updateLog(DailyLog log);
 
+    @WorkerThread
     @Query("SELECT * FROM daily_logs WHERE id = :logId LIMIT 1")
     DailyLog getLogById(int logId);
 
@@ -110,10 +116,12 @@ public interface AppDao {
     @Query("SELECT * FROM daily_logs WHERE userId = :userId AND dateString = :dateString ORDER BY timestamp DESC")
     LiveData<List<DailyLog>> getDailyLogsLive(int userId, String dateString);
 
+    @WorkerThread
     @Query("SELECT * FROM daily_logs WHERE userId = :userId AND dateString = :dateString")
     List<DailyLog> getDailyLogsSync(int userId, String dateString);
 
     // --- SIK KULLANILAN BESİNLER ---
+    @WorkerThread
     @Query("SELECT title, " +
             "MAX(calories) AS calories, " +
             "MAX(protein) AS protein, " +

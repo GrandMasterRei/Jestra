@@ -35,14 +35,29 @@ public class NutritionCalculator {
     public static PlanResult calculate(Context context, String gender, int age, int heightCm,
                                        float weightKg, float targetWeightKg,
                                        int activityIndex, String goalType) {
+
+        if (age <= 0 || age > 130) {
+            throw new IllegalArgumentException("age geçersiz: " + age);
+        }
+        if (heightCm <= 0) {
+            throw new IllegalArgumentException("heightCm pozitif olmalı: " + heightCm);
+        }
+        if (Float.isNaN(weightKg) || Float.isInfinite(weightKg) || weightKg <= 0f) {
+            throw new IllegalArgumentException("weightKg geçersiz: " + weightKg);
+        }
+        if (Float.isNaN(targetWeightKg) || Float.isInfinite(targetWeightKg) || targetWeightKg <= 0f) {
+            throw new IllegalArgumentException("targetWeightKg geçersiz: " + targetWeightKg);
+        }
+
         double base = (10.0 * weightKg) + (6.25 * heightCm) - (5.0 * age);
         double bmrDouble = "FEMALE".equals(gender) ? (base - 161.0) : (base + 5.0);
         int bmr = Math.max(1000, (int) Math.round(bmrDouble));
 
+        int safeActivity = Math.max(0, Math.min(3, activityIndex));
         double multiplier = 1.375;
-        if (activityIndex == 0) multiplier = 1.2;
-        else if (activityIndex == 2) multiplier = 1.55;
-        else if (activityIndex == 3) multiplier = 1.725;
+        if (safeActivity == 0) multiplier = 1.2;
+        else if (safeActivity == 2) multiplier = 1.55;
+        else if (safeActivity == 3) multiplier = 1.725;
 
         int tdee = (int) Math.round(bmr * multiplier);
 
@@ -50,8 +65,13 @@ public class NutritionCalculator {
         float absDiff = Math.abs(diffKg);
 
         String effectiveGoal = goalType;
-        if (diffKg <= -0.5f) effectiveGoal = "LOSE";
+        if (absDiff < 0.5f) effectiveGoal = "MAINTAIN";
+        else if (diffKg <= -0.5f) effectiveGoal = "LOSE";
         else if (diffKg >= 0.5f) effectiveGoal = "GAIN";
+
+        boolean goalDirectionAligned = goalType != null
+                && !goalType.isEmpty()
+                && !goalType.equals(effectiveGoal);
 
         int dailyDelta = 0;
         double proteinPerKg = 1.6;
@@ -99,6 +119,10 @@ public class NutritionCalculator {
             message = context.getString(R.string.calc_maintain_msg, bmr);
         }
 
+        if (goalDirectionAligned) {
+            message = message + "\n" + context.getString(R.string.warn_goal_weight_mismatch, targetWeightKg);
+        }
+
         return new PlanResult(bmr, tdee, targetCal, targetProtein, targetWater,
                 estimatedWeeks, targetBmi, message, warning);
     }
@@ -121,8 +145,9 @@ public class NutritionCalculator {
         if (customCal > ref.tdee + 750) {
             return new CustomEvalResult(context.getString(R.string.warn_cal_too_high, ref.tdee), true);
         }
-        int minSafeWater = Math.round(weightKg * 25f);
-        int maxSafeWater = Math.round(weightKg * 65f);
+        float safeWeight = Math.max(30f, weightKg);
+        int minSafeWater = Math.round(safeWeight * 25f);
+        int maxSafeWater = Math.round(safeWeight * 65f);
         if (customWater < minSafeWater) {
             return new CustomEvalResult(context.getString(R.string.warn_water_low, ref.recommendedWaterMl), true);
         }

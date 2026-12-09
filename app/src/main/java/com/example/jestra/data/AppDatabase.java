@@ -2,7 +2,6 @@ package com.example.jestra.data;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.os.Build;
 
 import androidx.room.Database;
 import androidx.room.Room;
@@ -30,13 +29,8 @@ import java.util.concurrent.Executors;
                 MealItem.class,
                 DailyLog.class
         },
-        // User tablosuna "gender" eklendiği için sürüm artırıldı.
-        // Room, şema değişip sürüm AYNI kalırsa fallbackToDestructiveMigration'a bile
-        // düşmeden "Room cannot verify the data integrity" ile çöker.
-        // Sürüm artınca eski veritabanı yıkıcı geçişle sıfırdan kurulur.
-        // Şemayı tekrar değiştirdiğinde bu sayıyı yine +1 yap.
-        version = 2,
-        exportSchema = false
+        version = 1,
+        exportSchema = true
 )
 public abstract class AppDatabase extends RoomDatabase {
 
@@ -45,7 +39,7 @@ public abstract class AppDatabase extends RoomDatabase {
     private static volatile AppDatabase INSTANCE;
 
     public static final ExecutorService databaseWriteExecutor =
-            Executors.newFixedThreadPool(4);
+            Executors.newSingleThreadExecutor();
 
     private static final String PREF_SKIP_GUARD = "jestra_meal_skip_guard";
     private static final String PREF_RESTORED_PREFIX = "restored_";
@@ -127,18 +121,12 @@ public abstract class AppDatabase extends RoomDatabase {
         return set != null && set.contains(String.valueOf(mealPlanId));
     }
 
-    @SuppressWarnings("deprecation")
     private static boolean isTurkishUi(Context localizedContext) {
         if (localizedContext == null) {
             return Locale.getDefault().getLanguage().startsWith("tr");
         }
-        String lang;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            lang = localizedContext.getResources().getConfiguration()
-                    .getLocales().get(0).getLanguage();
-        } else {
-            lang = localizedContext.getResources().getConfiguration().locale.getLanguage();
-        }
+        String lang = localizedContext.getResources().getConfiguration()
+                .getLocales().get(0).getLanguage();
         return lang.startsWith("tr");
     }
 
@@ -168,6 +156,7 @@ public abstract class AppDatabase extends RoomDatabase {
             Set<Integer> handledIds = new HashSet<>();
             if (todayLogs != null) {
                 for (DailyLog log : todayLogs) {
+                    if (log == null) continue;
                     if (("MEAL".equals(log.category) || "SKIPPED_MEAL".equals(log.category))
                             && log.mealPlanId > 0) {
                         handledIds.add(log.mealPlanId);
@@ -183,6 +172,7 @@ public abstract class AppDatabase extends RoomDatabase {
             boolean changed = false;
 
             for (MealPlan meal : meals) {
+                if (meal == null) continue;
                 if (meal.totalCalories <= 0) continue;
                 if (handledIds.contains(meal.id)) continue;
                 if (isMealManuallyRestoredToday(context, meal.id)) continue;
@@ -229,7 +219,7 @@ public abstract class AppDatabase extends RoomDatabase {
             List<DailyLog> todayLogs = dao.getDailyLogsSync(userId, today);
             if (todayLogs != null) {
                 for (DailyLog log : todayLogs) {
-                    if (log.mealPlanId != meal.id) continue;
+                    if (log == null || log.mealPlanId != meal.id) continue;
 
                     if ("SKIPPED_MEAL".equals(log.category)) {
                         dao.deleteLogById(log.id);
@@ -278,12 +268,15 @@ public abstract class AppDatabase extends RoomDatabase {
     }
 
     public static void syncDefaultNamesForUser(Context baseContext, AppDao dao, int userId) {
-        if (userId == -1) return;
+        if (baseContext == null || dao == null || userId == -1) return;
+
         Context loc = JestraWidgetProvider.getLocalizedContext(baseContext);
+        if (loc == null) return;
 
         List<MealPlan> meals = dao.getMealPlansSync(userId);
         if (meals != null) {
             for (MealPlan m : meals) {
+                if (m == null || m.mealName == null) continue;
                 String localized = localizeMealName(loc, m.mealName);
                 if (!localized.equals(m.mealName)) {
                     m.mealName = localized;
@@ -296,6 +289,7 @@ public abstract class AppDatabase extends RoomDatabase {
         if (triggers != null) {
             String localizedWaterTitle = loc.getString(R.string.widget_water_default_title);
             for (QuickTrigger t : triggers) {
+                if (t == null) continue;
                 if ("WATER".equals(t.category) && !localizedWaterTitle.equals(t.title)) {
                     t.title = localizedWaterTitle;
                     dao.updateQuickTrigger(t);
@@ -304,12 +298,17 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     }
 
-    public static void seedDefaultUserData(AppDao dao, int userId) {
-        dao.insertQuickTrigger(new QuickTrigger(userId, "WATER", "Su", "CIRCLE", 200));
-        dao.insertQuickTrigger(new QuickTrigger(userId, "ROUTINE", "Günlük Rutin", "SWIPE_RIGHT", 0));
-        dao.insertMealPlan(new MealPlan(userId, "Kahvaltı", "TICK", 7, 11, 1));
-        dao.insertMealPlan(new MealPlan(userId, "Öğle Yemeği", "TICK", 12, 16, 2));
-        dao.insertMealPlan(new MealPlan(userId, "Akşam Yemeği", "TICK", 17, 22, 3));
+    public static void seedDefaultUserData(AppDatabase db, int userId) {
+        if (db == null || userId == -1) return;
+
+        db.runInTransaction(() -> {
+            AppDao dao = db.appDao();
+            dao.insertQuickTrigger(new QuickTrigger(userId, "WATER", "Su", "CIRCLE", 200));
+            dao.insertQuickTrigger(new QuickTrigger(userId, "ROUTINE", "Günlük Rutin", "SWIPE_RIGHT", 0));
+            dao.insertMealPlan(new MealPlan(userId, "Kahvaltı", "TICK", 7, 11, 1));
+            dao.insertMealPlan(new MealPlan(userId, "Öğle Yemeği", "TICK", 12, 16, 2));
+            dao.insertMealPlan(new MealPlan(userId, "Akşam Yemeği", "TICK", 17, 22, 3));
+        });
     }
 
     public static MealPlan resolveSmartNextMeal(
@@ -317,10 +316,12 @@ public abstract class AppDatabase extends RoomDatabase {
             List<DailyLog> todayLogs,
             String drawnGesture
     ) {
-        Set<Integer> handledMealIds = new HashSet<>();
+        if (allMeals == null || allMeals.isEmpty() || drawnGesture == null) return null;
 
+        Set<Integer> handledMealIds = new HashSet<>();
         if (todayLogs != null) {
             for (DailyLog log : todayLogs) {
+                if (log == null) continue;
                 if (("MEAL".equals(log.category) || "SKIPPED_MEAL".equals(log.category))
                         && log.mealPlanId > 0) {
                     handledMealIds.add(log.mealPlanId);
@@ -332,6 +333,8 @@ public abstract class AppDatabase extends RoomDatabase {
         MealPlan fallbackMeal = null;
 
         for (MealPlan meal : allMeals) {
+            if (meal == null) continue;
+
             boolean gestureMatches = drawnGesture.equals(meal.gestureType)
                     || ("TICK".equals(drawnGesture) && "TRIANGLE".equals(meal.gestureType));
 
@@ -339,12 +342,8 @@ public abstract class AppDatabase extends RoomDatabase {
             if (meal.totalCalories <= 0) continue;
             if (handledMealIds.contains(meal.id)) continue;
 
-            if (fallbackMeal == null) {
-                fallbackMeal = meal;
-            }
-            if (currentHour <= meal.endHour) {
-                return meal;
-            }
+            if (fallbackMeal == null) fallbackMeal = meal;
+            if (currentHour <= meal.endHour) return meal;
         }
 
         return fallbackMeal;

@@ -19,6 +19,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -26,6 +28,11 @@ import java.util.regex.Pattern;
 import java.util.zip.Inflater;
 
 public class DietPlanImporter {
+
+    private static final ExecutorService BULK_EXECUTOR = Executors.newFixedThreadPool(4);
+    private static final int MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+    private static final int MAX_INFLATE_ITERATIONS = 10_000;
+    private static final int MAX_ITEMS_PER_MEAL = 15;
 
     public static class ParsedMeal {
         public String mealName;
@@ -35,6 +42,7 @@ public class DietPlanImporter {
         public int totalCalories;
         public double totalProtein;
         public List<String> matchedItems = new ArrayList<>();
+        public List<String> unmatchedItems = new ArrayList<>();
 
         public ParsedMeal(String mealName, int startHour, int endHour, int sortOrder) {
             this.mealName = mealName;
@@ -45,22 +53,42 @@ public class DietPlanImporter {
     }
 
     public static String extractTextFromUri(Context context, Uri uri) {
+        if (context == null || uri == null) return "";
         try (InputStream is = context.getContentResolver().openInputStream(uri)) {
             if (is == null) return "";
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
             byte[] chunk = new byte[4096];
             int n;
             while ((n = is.read(chunk)) != -1) {
+                if (buffer.size() + n > MAX_IMPORT_BYTES) {
+                    return "";
+                }
                 buffer.write(chunk, 0, n);
             }
             byte[] data = buffer.toByteArray();
-            if (data.length >= 4 && data[0] == '%' && data[1] == 'P' && data[2] == 'D' && data[3] == 'F') {
+            if (hasPdfHeader(data)) {
                 return extractTextFromPdfBytes(data);
             }
-            return new String(data, StandardCharsets.UTF_8);
+            String text = new String(data, StandardCharsets.UTF_8);
+            if (text.startsWith("\uFEFF")) {
+                text = text.substring(1);
+            }
+            return text;
         } catch (Exception e) {
             return "";
         }
+    }
+
+    private static boolean hasPdfHeader(byte[] data) {
+        if (data == null || data.length < 5) return false;
+        int limit = Math.min(data.length - 4, 1024);
+        for (int i = 0; i <= limit; i++) {
+            if (data[i] == '%' && data[i + 1] == 'P' && data[i + 2] == 'D'
+                    && data[i + 3] == 'F' && data[i + 4] == '-') {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String extractTextFromPdfBytes(byte[] pdfBytes) {
@@ -128,7 +156,6 @@ public class DietPlanImporter {
     }
 
     private static void parseToUnicodeCMap(String cmap, Map<String, String> outMap) {
-        // 1. Tekil karakter eşleşmeleri: <004B> <004B>
         Matcher charBlock = Pattern.compile("beginbfchar(.*?)endbfchar", Pattern.DOTALL).matcher(cmap);
         while (charBlock.find()) {
             Matcher pair = Pattern.compile("<([0-9A-Fa-f]+)>\\s*<([0-9A-Fa-f]+)>").matcher(charBlock.group(1));
@@ -141,7 +168,6 @@ public class DietPlanImporter {
             }
         }
 
-        // 2. Aralık eşleşmeleri: hem <start> <end> <dstStart> hem <start> <end> [ <dst1> <dst2> ... ]
         Matcher rangeBlock = Pattern.compile("beginbfrange(.*?)endbfrange", Pattern.DOTALL).matcher(cmap);
         while (rangeBlock.find()) {
             String body = rangeBlock.group(1);
@@ -179,7 +205,7 @@ public class DietPlanImporter {
                     int hexLen = linearRange.group(1).length();
                     for (int code = start; code <= end && (code - start) < 1024; code++) {
                         String key = String.format(Locale.ROOT, "%0" + hexLen + "X", code);
-                        outMap.put(key, String.valueOf((char) (dstStart + (code - start))));
+                        outMap.put(key, new String(Character.toChars(dstStart + (code - start))));
                     }
                 } catch (Exception ignored) {
                 }
@@ -261,10 +287,14 @@ public class DietPlanImporter {
             inflater.setInput(src, offset, length);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[2048];
+            int iterations = 0;
             while (!inflater.finished()) {
+                if (++iterations > MAX_INFLATE_ITERATIONS) {
+                    return null;
+                }
                 int count = inflater.inflate(buf);
-                if (count == 0) {
-                    if (inflater.needsInput() || inflater.needsDictionary()) break;
+                if (count == 0 && (inflater.needsInput() || inflater.needsDictionary())) {
+                    break;
                 }
                 out.write(buf, 0, count);
             }
@@ -279,35 +309,43 @@ public class DietPlanImporter {
     private static void parsePdfOperators(
             String contentStream, Map<String, String> toUnicodeMap, StringBuilder out
     ) {
-        // 1. Standart literal string operatörleri: (metin) Tj
-        Matcher m = Pattern.compile("\\(([^()\\\\]*(?:\\\\.[^()\\\\]*)*)\\)\\s*(?:Tj|'|\")").matcher(contentStream);
-        while (m.find()) {
-            String token = m.group(1);
-            if (token != null) {
-                out.append(unescapePdfLiteral(token)).append(" ");
-            }
-        }
+        Matcher tokenMatcher = Pattern.compile(
+                "\\[(.*?)\\]\\s*TJ"
+                        + "|\\(([^()\\\\]*(?:\\\\.[^()\\\\]*)*)\\)\\s*(Tj|'|\\\")"
+                        + "|<([0-9A-Fa-f\\s]+)>\\s*(Tj|'|\\\")"
+                        + "|(?:^|[\\s\\]\\)>])(Td|TD|T\\*|ET)(?=$|[\\s\\[\\(<])",
+                Pattern.DOTALL
+        ).matcher(contentStream);
 
-        // 2. Hex string operatörleri: <004B0061> Tj
-        Matcher hexTj = Pattern.compile("<([0-9A-Fa-f\\s]+)>\\s*(?:Tj|'|\")").matcher(contentStream);
-        while (hexTj.find()) {
-            out.append(decodePdfHexToken(hexTj.group(1), toUnicodeMap)).append(" ");
-        }
-
-        // 3. Dizi operatörleri: [(metin) -120 <004B>] TJ
-        Matcher arrM = Pattern.compile("\\[(.*?)\\]\\s*TJ", Pattern.DOTALL).matcher(contentStream);
-        while (arrM.find()) {
-            String inside = arrM.group(1);
-            if (inside == null) continue;
-            Matcher itemM = Pattern.compile("\\(([^()\\\\]*(?:\\\\.[^()\\\\]*)*)\\)|<([0-9A-Fa-f\\s]+)>").matcher(inside);
-            while (itemM.find()) {
-                if (itemM.group(1) != null) {
-                    out.append(unescapePdfLiteral(itemM.group(1)));
-                } else if (itemM.group(2) != null) {
-                    out.append(decodePdfHexToken(itemM.group(2), toUnicodeMap));
+        while (tokenMatcher.find()) {
+            if (tokenMatcher.group(1) != null) {
+                String inside = tokenMatcher.group(1);
+                Matcher itemM = Pattern.compile(
+                        "\\(([^()\\\\]*(?:\\\\.[^()\\\\]*)*)\\)|<([0-9A-Fa-f\\s]+)>"
+                ).matcher(inside);
+                while (itemM.find()) {
+                    if (itemM.group(1) != null) {
+                        out.append(unescapePdfLiteral(itemM.group(1)));
+                    } else if (itemM.group(2) != null) {
+                        out.append(decodePdfHexToken(itemM.group(2), toUnicodeMap));
+                    }
                 }
+                out.append("\n");
+            } else if (tokenMatcher.group(2) != null) {
+                String op = tokenMatcher.group(3);
+                if ("'".equals(op) || "\"".equals(op)) {
+                    out.append("\n");
+                }
+                out.append(unescapePdfLiteral(tokenMatcher.group(2))).append(" ");
+            } else if (tokenMatcher.group(4) != null) {
+                String op = tokenMatcher.group(5);
+                if ("'".equals(op) || "\"".equals(op)) {
+                    out.append("\n");
+                }
+                out.append(decodePdfHexToken(tokenMatcher.group(4), toUnicodeMap)).append(" ");
+            } else if (tokenMatcher.group(6) != null) {
+                out.append("\n");
             }
-            out.append("\n");
         }
     }
 
@@ -377,23 +415,32 @@ public class DietPlanImporter {
 
     public static List<ParsedMeal> parseDietText(Context context, String rawText) {
         Map<String, ParsedMeal> mealMap = new LinkedHashMap<>();
-        if (rawText == null || rawText.trim().isEmpty()) {
+        if (context == null || rawText == null || rawText.trim().isEmpty()) {
             return new ArrayList<>();
         }
 
         Locale trLocale = Locale.forLanguageTag("tr-TR");
-        String workingText = rawText;
+        String workingText = rawText.toLowerCase(trLocale);
 
-        int plainSectionIdx = workingText.toLowerCase(trLocale).indexOf("düz metin formatı");
+        int plainSectionIdx = workingText.indexOf("düz metin formatı");
         if (plainSectionIdx != -1) {
             String tail = workingText.substring(plainSectionIdx);
-            int firstBreakfast = tail.toLowerCase(trLocale).indexOf("kahvaltı");
+            int trBreakfast = tail.indexOf("kahvaltı");
+            int enBreakfast = tail.indexOf("breakfast");
+            int firstBreakfast = -1;
+            if (trBreakfast != -1 && enBreakfast != -1) {
+                firstBreakfast = Math.min(trBreakfast, enBreakfast);
+            } else if (trBreakfast != -1) {
+                firstBreakfast = trBreakfast;
+            } else if (enBreakfast != -1) {
+                firstBreakfast = enBreakfast;
+            }
             if (firstBreakfast != -1) {
                 workingText = tail.substring(firstBreakfast);
             }
         }
 
-        workingText = workingText.replaceAll("\\s*[\\r\\n]+\\s*", " ");
+        workingText = workingText.replaceAll("[ \\t]+", " ");
 
         String normalized = workingText
                 .replaceAll("(?iu)\\b(ara\\s*öğün|ara\\s*ogun|snack|gece)\\b\\s*:?", "\n###SNACK### ")
@@ -426,14 +473,17 @@ public class DietPlanImporter {
             if (currentKey == null || clean.isEmpty()) continue;
 
             clean = clean.replaceAll("\\b\\d{1,2}:\\d{2}\\s*-?\\s*\\d{1,2}:\\d{2}\\b", " ");
-            clean = clean.replaceAll("(?iu)\\b\\d+\\s*(kcal|g\\s*protein|protein)\\b", " ");
+            clean = clean.replaceAll("(?iu)\\b\\d+(?:[.,]\\d+)?\\s*(kcal|g\\s*protein|protein)\\b", " ");
             clean = clean.replaceAll("(?iu)(jestra günlük beslenme programı|page \\d+ of \\d+|sayfa \\d+|öğün\\s*/\\s*saat|besinler ve porsiyon|makro özeti)", " ");
 
             getOrCreateMeal(context, mealMap, currentKey);
             Set<String> seenSet = uniqueItemsPerMeal.computeIfAbsent(currentKey, k -> new LinkedHashSet<>());
 
-            for (String seg : clean.split("[,;+•|]+")) {
-                String itemText = seg.trim().replaceAll("^[:.\\-\\s]+|[:.\\-\\s]+$", "");
+            // Sayısal ondalık virgülleri (örn. 1,5 porsiyon) koruyarak yalnızca ayırıcı virgülleri böl
+            for (String seg : clean.split("(?<!\\d),(?!\\d)|[;+•|\\r\\n]+")) {
+                String itemText = seg.trim()
+                        .replaceAll("^\\d+[\\)\\.\\-]\\s+", "")
+                        .replaceAll("^[:.\\-\\*\\s]+|[:.\\-\\*\\s]+$", "");
                 if (!isValidFoodToken(itemText, trLocale)) continue;
                 seenSet.add(itemText);
             }
@@ -445,7 +495,7 @@ public class DietPlanImporter {
             for (String foodToken : entry.getValue()) {
                 workItems.add(new String[]{entry.getKey(), foodToken});
                 count++;
-                if (count >= 8) break;
+                if (count >= MAX_ITEMS_PER_MEAL) break;
             }
         }
 
@@ -462,7 +512,7 @@ public class DietPlanImporter {
 
         try {
             List<Future<GlobalFoodRepository.FoodMatch>> futures =
-                    GlobalFoodRepository.NETWORK_EXECUTOR.invokeAll(tasks, 12, TimeUnit.SECONDS);
+                    BULK_EXECUTOR.invokeAll(tasks, 14, TimeUnit.SECONDS);
 
             for (int i = 0; i < futures.size(); i++) {
                 GlobalFoodRepository.FoodMatch top = null;
@@ -470,14 +520,18 @@ public class DietPlanImporter {
                     if (!futures.get(i).isCancelled()) top = futures.get(i).get();
                 } catch (Exception ignored) {
                 }
+                String mealKey = workItems.get(i)[0];
+                String rawFoodToken = workItems.get(i)[1];
+                ParsedMeal meal = mealMap.get(mealKey);
+                if (meal == null) continue;
+
                 if (top != null) {
-                    ParsedMeal meal = mealMap.get(workItems.get(i)[0]);
-                    if (meal != null) {
-                        meal.totalCalories += top.calculatedCalories;
-                        meal.totalProtein = Math.round((meal.totalProtein + top.calculatedProtein) * 10.0) / 10.0;
-                        meal.matchedItems.add(String.format(Locale.US, "%s • %s (%d kcal)",
-                                top.displayName, top.portionSummary, top.calculatedCalories));
-                    }
+                    meal.totalCalories += top.calculatedCalories;
+                    meal.totalProtein = Math.round((meal.totalProtein + top.calculatedProtein) * 10.0) / 10.0;
+                    meal.matchedItems.add(String.format(Locale.US, "%s • %s (%d kcal)",
+                            top.displayName, top.portionSummary, top.calculatedCalories));
+                } else {
+                    meal.unmatchedItems.add(rawFoodToken);
                 }
             }
         } catch (Exception ignored) {
@@ -494,7 +548,7 @@ public class DietPlanImporter {
 
     private static boolean isValidFoodToken(String text, Locale trLocale) {
         if (text == null || text.length() < 2 || text.length() > 70) return false;
-        if (text.matches("^\\d+$")) return false;
+        if (text.matches("(?iu)^\\d+(?:[.,]\\d+)?\\s*(?:g|gr|gram|kg|ml|lt|l|kcal|adet)?$")) return false;
         String lower = text.toLowerCase(trLocale);
         return !lower.equals("kahvaltı") && !lower.equals("öğle yemeği")
                 && !lower.equals("öğle") && !lower.equals("ara öğün")

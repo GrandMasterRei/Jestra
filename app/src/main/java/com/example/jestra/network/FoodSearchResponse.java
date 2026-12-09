@@ -30,6 +30,12 @@ public class FoodSearchResponse {
     }
 
     public static class SafeDoubleAdapter extends TypeAdapter<Double> {
+        private static final Pattern NUMBER_PATTERN = Pattern.compile("(\\d+(?:[.,]\\d+)?)");
+
+        private static boolean isUsable(double d) {
+            return !Double.isNaN(d) && !Double.isInfinite(d);
+        }
+
         @Override
         public void write(JsonWriter out, Double value) throws IOException {
             if (value == null || value.isNaN() || value.isInfinite()) {
@@ -48,7 +54,8 @@ public class FoodSearchResponse {
             }
             if (token == JsonToken.NUMBER) {
                 try {
-                    return in.nextDouble();
+                    double d = in.nextDouble();
+                    return isUsable(d) ? d : null;
                 } catch (Exception e) {
                     return null;
                 }
@@ -56,11 +63,12 @@ public class FoodSearchResponse {
             if (token == JsonToken.STRING) {
                 String raw = in.nextString();
                 if (raw == null) return null;
-                Matcher m = Pattern.compile("(\\d+(?:[.,]\\d+)?)").matcher(raw.trim());
+                Matcher m = NUMBER_PATTERN.matcher(raw.trim());
                 if (m.find()) {
                     try {
-                        return Double.parseDouble(m.group(1).replace(",", "."));
-                    } catch (Exception ignored) {
+                        double d = Double.parseDouble(m.group(1).replace(",", "."));
+                        return isUsable(d) ? d : null;
+                    } catch (NumberFormatException ignored) {
                     }
                 }
                 return null;

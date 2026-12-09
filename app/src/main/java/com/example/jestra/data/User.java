@@ -2,9 +2,17 @@ package com.example.jestra.data;
 
 import androidx.room.Entity;
 import androidx.room.Ignore;
+import androidx.room.Index;
 import androidx.room.PrimaryKey;
 
-@Entity(tableName = "users")
+import com.example.jestra.util.PasswordHasher;
+
+@Entity(
+        tableName = "users",
+        indices = {
+                @Index(value = {"email"}, unique = true)
+        }
+)
 public class User {
 
     @PrimaryKey(autoGenerate = true)
@@ -12,6 +20,8 @@ public class User {
 
     public String fullName;
     public String email;
+
+    /** Düz metin DEĞİL. PasswordHasher.hash() çıktısı: "iter:saltB64:hashB64" */
     public String password;
 
     public int dailyCalorieGoal;
@@ -30,11 +40,11 @@ public class User {
     public User() {}
 
     @Ignore
-    public User(String fullName, String email, String password,
+    public User(String fullName, String email, String plainPassword,
                 int dailyCalorieGoal, int dailyProteinGoal, int dailyWaterGoalMl) {
         this.fullName = fullName;
         this.email = email;
-        this.password = password;
+        this.password = PasswordHasher.hash(plainPassword);
         this.dailyCalorieGoal = dailyCalorieGoal;
         this.dailyProteinGoal = dailyProteinGoal;
         this.dailyWaterGoalMl = dailyWaterGoalMl;
