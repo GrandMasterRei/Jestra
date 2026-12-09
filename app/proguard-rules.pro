@@ -18,6 +18,7 @@
 # --- Room Veritabanı & Entity Sınıfları ---
 -keep class com.example.jestra.data.** { *; }
 -keep class * extends androidx.room.RoomDatabase
+-keep class **_Impl { *; }
 -dontwarn androidx.room.paging.**
 
 # --- Widget & UI Sınıfları ---
@@ -27,3 +28,11 @@
 # --- ML Kit & CameraX ---
 -keep class com.google.mlkit.** { *; }
 -dontwarn com.google.mlkit.**
+-dontwarn androidx.camera.**
+
+# --- Gson generic tip bilgisi ---
+-keep class * extends com.google.gson.reflect.TypeToken
+
+# --- Retrofit çağrı arayüzleri ---
+-keep,allowobfuscation,allowshrinking interface retrofit2.Call
+-keep,allowobfuscation,allowshrinking class retrofit2.Response

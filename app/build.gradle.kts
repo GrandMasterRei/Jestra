@@ -17,6 +17,12 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        javaCompileOptions {
+            annotationProcessorOptions {
+                arguments["room.schemaLocation"] = "$projectDir/schemas"
+            }
+        }
     }
 
     buildTypes {
@@ -44,11 +50,25 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-}
 
-val roomVersion = "2.6.1"
-val lifecycleVersion = "2.8.7"
-val cameraxVersion = "1.3.4"
+    // JVM üzerinde Android kaynaklarını kullanabilen test ayarları
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+        }
+    }
+
+    // Lint ayarları
+    lint {
+        abortOnError = true
+        warningsAsErrors = false
+        checkReleaseBuilds = false
+        lintConfig = file("lint.xml")
+        htmlReport = true
+        htmlOutput = file("build/reports/lint-results.html")
+    }
+}
 
 dependencies {
     // Mevcut Android kütüphaneleri
@@ -58,30 +78,36 @@ dependencies {
     implementation(libs.material)
 
     // Room Veritabanı (SQLite ORM)
-    implementation("androidx.room:room-runtime:$roomVersion")
-    annotationProcessor("androidx.room:room-compiler:$roomVersion")
+    implementation(libs.room.runtime)
+    annotationProcessor(libs.room.compiler)
 
     // REST API & HTTP/2 Disk Önbellek (Retrofit + OkHttp + Gson)
-    implementation("com.squareup.retrofit2:retrofit:2.11.0")
-    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp)
 
     // ViewModel & LiveData
-    implementation("androidx.lifecycle:lifecycle-viewmodel:$lifecycleVersion")
-    implementation("androidx.lifecycle:lifecycle-livedata:$lifecycleVersion")
+    implementation(libs.lifecycle.viewmodel)
+    implementation(libs.lifecycle.livedata)
 
     // CameraX + ML Kit Barkod Okuyucu
-    implementation("androidx.camera:camera-core:$cameraxVersion")
-    implementation("androidx.camera:camera-camera2:$cameraxVersion")
-    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
-    implementation("androidx.camera:camera-view:$cameraxVersion")
-    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation(libs.camera.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.view)
+    implementation(libs.mlkit.barcode.scanning)
 
-    // CameraX ListenableFuture için hafif bağımlılık (Guava çakışmasını önler)
-    implementation("androidx.concurrent:concurrent-futures:1.2.0")
+    // CameraX ListenableFuture için hafif bağımlılık
+    implementation(libs.concurrent.futures)
 
-    // Test kütüphaneleri
+    // Unit Test Kütüphaneleri
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.ext.junit)
+    testImplementation(libs.room.testing)
+
+    // Instrumentation Test Kütüphaneleri
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)
 }
