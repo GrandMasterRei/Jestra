@@ -88,12 +88,10 @@ public class GlobalFoodRepository {
         }
 
         public FoodMatch withCustomAmount(double gramsOrMl, String unitSuffix) {
-            // NaN ve sonsuz değerler Math.max'tan geçince bozulur, önce temizle
             double sanitized = (Double.isNaN(gramsOrMl) || Double.isInfinite(gramsOrMl)) ? 1.0 : gramsOrMl;
             double safeAmount = Math.max(1.0, sanitized);
             double ratio = safeAmount / 100.0;
             String label = Math.round(safeAmount) + " " + (unitSuffix != null ? unitSuffix : "g");
-            // 0 kcal'lik ürünlerde (şekersiz kahve, diyet içecek) kalori 1'e yükseltilmez
             int scaledCal = (kcalPer100 <= 0) ? 0 : Math.max(1, (int) Math.round(kcalPer100 * ratio));
             return new FoodMatch(
                     barcode,
@@ -122,10 +120,11 @@ public class GlobalFoodRepository {
         final double carb100;
         final double fat100;
         final double unitGrams;
-        final String unitName;
+        final String unitTr;
+        final String unitEn;
 
         WholeFoodRef(String displayTr, String displayEn, int kcal100, double prot100,
-                     double carb100, double fat100, double unitGrams, String unitName) {
+                     double carb100, double fat100, double unitGrams, String unitTr, String unitEn) {
             this.displayTr = displayTr;
             this.displayEn = displayEn;
             this.kcal100 = kcal100;
@@ -133,48 +132,49 @@ public class GlobalFoodRepository {
             this.carb100 = carb100;
             this.fat100 = fat100;
             this.unitGrams = unitGrams;
-            this.unitName = unitName;
+            this.unitTr = unitTr;
+            this.unitEn = unitEn;
         }
     }
 
     private static final Map<String, WholeFoodRef> WHOLE_FOOD_REFS = new LinkedHashMap<>();
 
     static {
-        WHOLE_FOOD_REFS.put("yumurta", new WholeFoodRef("Haşlanmış Yumurta", "Boiled Egg", 143, 12.6, 0.7, 9.5, 55, "adet"));
-        WHOLE_FOOD_REFS.put("omlet", new WholeFoodRef("Sade Omlet", "Plain Omelette", 154, 10.6, 0.8, 11.7, 120, "porsiyon"));
-        WHOLE_FOOD_REFS.put("menemen", new WholeFoodRef("Menemen", "Menemen (Turkish Scrambled Eggs)", 112, 6.2, 4.5, 7.8, 200, "porsiyon"));
-        WHOLE_FOOD_REFS.put("beyaz peynir", new WholeFoodRef("Beyaz Peynir", "White Feta Cheese", 264, 17.4, 1.5, 21.0, 30, "dilim"));
-        WHOLE_FOOD_REFS.put("kasar peyniri", new WholeFoodRef("Kaşar Peyniri", "Kashar Cheese", 353, 25.0, 1.4, 27.0, 30, "dilim"));
-        WHOLE_FOOD_REFS.put("tam bugday ekmek", new WholeFoodRef("Tam Buğday Ekmeği", "Whole Wheat Bread", 247, 10.5, 43.0, 3.2, 30, "dilim"));
-        WHOLE_FOOD_REFS.put("ekmek", new WholeFoodRef("Ekmek", "Bread", 255, 9.0, 49.0, 2.5, 30, "dilim"));
-        WHOLE_FOOD_REFS.put("zeytin", new WholeFoodRef("Zeytin", "Olives", 145, 1.0, 3.8, 15.0, 4, "adet"));
-        WHOLE_FOOD_REFS.put("portakal suyu", new WholeFoodRef("Taze Portakal Suyu", "Orange Juice", 45, 0.7, 10.4, 0.2, 200, "ml"));
-        WHOLE_FOOD_REFS.put("tavuk gogsu", new WholeFoodRef("Tavuk Göğsü (Izgara/Haşlama)", "Chicken Breast", 165, 31.0, 0.0, 3.6, 150, "porsiyon"));
-        WHOLE_FOOD_REFS.put("kofte", new WholeFoodRef("Izgara Köfte", "Grilled Meatballs", 235, 19.5, 6.0, 14.5, 150, "porsiyon"));
-        WHOLE_FOOD_REFS.put("somon", new WholeFoodRef("Izgara Somon", "Grilled Salmon", 208, 20.4, 0.0, 13.4, 150, "porsiyon"));
-        WHOLE_FOOD_REFS.put("bulgur pilavi", new WholeFoodRef("Bulgur Pilavı", "Cooked Bulgur Pilaf", 115, 3.5, 21.0, 1.8, 150, "porsiyon"));
-        WHOLE_FOOD_REFS.put("pirinc pilavi", new WholeFoodRef("Pirinç Pilavı", "Cooked Rice Pilaf", 130, 2.4, 28.0, 0.8, 150, "porsiyon"));
-        WHOLE_FOOD_REFS.put("pilav", new WholeFoodRef("Pirinç Pilavı", "Cooked Rice Pilaf", 130, 2.4, 28.0, 0.8, 150, "porsiyon"));
-        WHOLE_FOOD_REFS.put("makarna", new WholeFoodRef("Haşlanmış Makarna", "Cooked Pasta", 131, 5.0, 25.0, 1.1, 150, "porsiyon"));
-        WHOLE_FOOD_REFS.put("mercimek corbasi", new WholeFoodRef("Mercimek Çorbası", "Lentil Soup", 68, 4.2, 10.5, 1.2, 250, "kase"));
-        WHOLE_FOOD_REFS.put("yogurt", new WholeFoodRef("Yoğurt", "Plain Yogurt", 61, 3.5, 4.7, 3.3, 200, "kase"));
-        WHOLE_FOOD_REFS.put("sut", new WholeFoodRef("Yarım Yağlı Süt", "Semi-Skimmed Milk", 47, 3.3, 4.8, 1.6, 200, "bardak"));
-        WHOLE_FOOD_REFS.put("salata", new WholeFoodRef("Mevsim Salata", "Seasonal Green Salad", 28, 1.1, 4.5, 0.6, 150, "porsiyon"));
-        WHOLE_FOOD_REFS.put("muz", new WholeFoodRef("Muz", "Banana", 89, 1.1, 22.8, 0.3, 120, "adet"));
-        WHOLE_FOOD_REFS.put("elma", new WholeFoodRef("Elma", "Apple", 52, 0.3, 13.8, 0.2, 150, "adet"));
-        WHOLE_FOOD_REFS.put("badem", new WholeFoodRef("Çiğ Badem", "Raw Almonds", 579, 21.2, 21.6, 49.9, 1.2, "adet"));
-        WHOLE_FOOD_REFS.put("ceviz", new WholeFoodRef("Ceviz İçi", "Walnuts", 654, 15.2, 13.7, 65.2, 5.0, "adet"));
-        WHOLE_FOOD_REFS.put("findik", new WholeFoodRef("Çiğ Fındık", "Hazelnuts", 628, 15.0, 16.7, 60.8, 1.5, "adet"));
-        WHOLE_FOOD_REFS.put("sekersiz kahve", new WholeFoodRef("Şekersiz Kahve", "Black Coffee (Unsweetened)", 2, 0.1, 0.0, 0.0, 200, "fincan"));
-        WHOLE_FOOD_REFS.put("kahve", new WholeFoodRef("Sade Kahve", "Black Coffee", 2, 0.1, 0.0, 0.0, 200, "fincan"));
-        WHOLE_FOOD_REFS.put("ton baligi", new WholeFoodRef("Ton Balığı (Süzülmüş)", "Tuna (Drained)", 132, 28.0, 0.0, 1.5, 160, "kutu"));
-        WHOLE_FOOD_REFS.put("patates", new WholeFoodRef("Haşlanmış Patates", "Boiled Potato", 87, 1.9, 20.1, 0.1, 150, "adet"));
-        WHOLE_FOOD_REFS.put("ayran", new WholeFoodRef("Ayran", "Ayran Yogurt Drink", 38, 2.0, 2.8, 2.0, 200, "bardak"));
-        WHOLE_FOOD_REFS.put("yulaf", new WholeFoodRef("Yulaf Ezmesi", "Rolled Oats", 379, 13.2, 67.7, 6.5, 40, "porsiyon"));
+        WHOLE_FOOD_REFS.put("yumurta", new WholeFoodRef("Haşlanmış Yumurta", "Boiled Egg", 143, 12.6, 0.7, 9.5, 55, "adet", "egg"));
+        WHOLE_FOOD_REFS.put("omlet", new WholeFoodRef("Sade Omlet", "Plain Omelette", 154, 10.6, 0.8, 11.7, 120, "porsiyon", "serving"));
+        WHOLE_FOOD_REFS.put("menemen", new WholeFoodRef("Menemen", "Menemen (Turkish Scrambled Eggs)", 112, 6.2, 4.5, 7.8, 200, "porsiyon", "serving"));
+        WHOLE_FOOD_REFS.put("beyaz peynir", new WholeFoodRef("Beyaz Peynir", "White Feta Cheese", 264, 17.4, 1.5, 21.0, 30, "dilim", "slice"));
+        WHOLE_FOOD_REFS.put("kasar peyniri", new WholeFoodRef("Kaşar Peyniri", "Kashar Cheese", 353, 25.0, 1.4, 27.0, 30, "dilim", "slice"));
+        WHOLE_FOOD_REFS.put("tam bugday ekmek", new WholeFoodRef("Tam Buğday Ekmeği", "Whole Wheat Bread", 247, 10.5, 43.0, 3.2, 30, "dilim", "slice"));
+        WHOLE_FOOD_REFS.put("ekmek", new WholeFoodRef("Ekmek", "Bread", 255, 9.0, 49.0, 2.5, 30, "dilim", "slice"));
+        WHOLE_FOOD_REFS.put("zeytin", new WholeFoodRef("Zeytin", "Olives", 145, 1.0, 3.8, 15.0, 4, "adet", "olive"));
+        WHOLE_FOOD_REFS.put("portakal suyu", new WholeFoodRef("Taze Portakal Suyu", "Orange Juice", 45, 0.7, 10.4, 0.2, 200, "ml", "ml"));
+        WHOLE_FOOD_REFS.put("tavuk gogsu", new WholeFoodRef("Tavuk Göğsü (Izgara/Haşlama)", "Chicken Breast", 165, 31.0, 0.0, 3.6, 150, "porsiyon", "serving"));
+        WHOLE_FOOD_REFS.put("kofte", new WholeFoodRef("Izgara Köfte", "Grilled Meatballs", 235, 19.5, 6.0, 14.5, 150, "porsiyon", "serving"));
+        WHOLE_FOOD_REFS.put("somon", new WholeFoodRef("Izgara Somon", "Grilled Salmon", 208, 20.4, 0.0, 13.4, 150, "porsiyon", "serving"));
+        WHOLE_FOOD_REFS.put("bulgur pilavi", new WholeFoodRef("Bulgur Pilavı", "Cooked Bulgur Pilaf", 115, 3.5, 21.0, 1.8, 150, "porsiyon", "serving"));
+        WHOLE_FOOD_REFS.put("pirinc pilavi", new WholeFoodRef("Pirinç Pilavı", "Cooked Rice Pilaf", 130, 2.4, 28.0, 0.8, 150, "porsiyon", "serving"));
+        WHOLE_FOOD_REFS.put("pilav", new WholeFoodRef("Pirinç Pilavı", "Cooked Rice Pilaf", 130, 2.4, 28.0, 0.8, 150, "porsiyon", "serving"));
+        WHOLE_FOOD_REFS.put("makarna", new WholeFoodRef("Haşlanmış Makarna", "Cooked Pasta", 131, 5.0, 25.0, 1.1, 150, "porsiyon", "serving"));
+        WHOLE_FOOD_REFS.put("mercimek corbasi", new WholeFoodRef("Mercimek Çorbası", "Lentil Soup", 68, 4.2, 10.5, 1.2, 250, "kase", "bowl"));
+        WHOLE_FOOD_REFS.put("yogurt", new WholeFoodRef("Yoğurt", "Plain Yogurt", 61, 3.5, 4.7, 3.3, 200, "kase", "bowl"));
+        WHOLE_FOOD_REFS.put("sut", new WholeFoodRef("Yarım Yağlı Süt", "Semi-Skimmed Milk", 47, 3.3, 4.8, 1.6, 200, "bardak", "cup"));
+        WHOLE_FOOD_REFS.put("salata", new WholeFoodRef("Mevsim Salata", "Seasonal Green Salad", 28, 1.1, 4.5, 0.6, 150, "porsiyon", "serving"));
+        WHOLE_FOOD_REFS.put("muz", new WholeFoodRef("Muz", "Banana", 89, 1.1, 22.8, 0.3, 120, "adet", "medium"));
+        WHOLE_FOOD_REFS.put("elma", new WholeFoodRef("Elma", "Apple", 52, 0.3, 13.8, 0.2, 150, "adet", "medium"));
+        WHOLE_FOOD_REFS.put("badem", new WholeFoodRef("Çiğ Badem", "Raw Almonds", 579, 21.2, 21.6, 49.9, 1.2, "adet", "piece"));
+        WHOLE_FOOD_REFS.put("ceviz", new WholeFoodRef("Ceviz İçi", "Walnuts", 654, 15.2, 13.7, 65.2, 5.0, "adet", "piece"));
+        WHOLE_FOOD_REFS.put("findik", new WholeFoodRef("Çiğ Fındık", "Hazelnuts", 628, 15.0, 16.7, 60.8, 1.5, "adet", "piece"));
+        WHOLE_FOOD_REFS.put("sekersiz kahve", new WholeFoodRef("Şekersiz Kahve", "Black Coffee (Unsweetened)", 2, 0.1, 0.0, 0.0, 200, "fincan", "cup"));
+        WHOLE_FOOD_REFS.put("kahve", new WholeFoodRef("Sade Kahve", "Black Coffee", 2, 0.1, 0.0, 0.0, 200, "fincan", "cup"));
+        WHOLE_FOOD_REFS.put("ton baligi", new WholeFoodRef("Ton Balığı (Süzülmüş)", "Tuna (Drained)", 132, 28.0, 0.0, 1.5, 160, "kutu", "can"));
+        WHOLE_FOOD_REFS.put("patates", new WholeFoodRef("Haşlanmış Patates", "Boiled Potato", 87, 1.9, 20.1, 0.1, 150, "adet", "medium"));
+        WHOLE_FOOD_REFS.put("ayran", new WholeFoodRef("Ayran", "Ayran Yogurt Drink", 38, 2.0, 2.8, 2.0, 200, "bardak", "glass"));
+        WHOLE_FOOD_REFS.put("yulaf", new WholeFoodRef("Yulaf Ezmesi", "Rolled Oats", 379, 13.2, 67.7, 6.5, 40, "porsiyon", "serving"));
     }
 
-    private static class ParsedInput {
-        String cleanQuery;
+    static class ParsedInput {
+        String cleanQuery = "";
         double explicitGramsOrMl = -1;
         double explicitCount = -1;
         String countUnitName = "";
@@ -229,9 +229,17 @@ public class GlobalFoodRepository {
     }
 
     public static void warmUpCacheIndexAsync(Context context) {
-        if (context == null || RAM_PERSISTENT_INDEX != null) return;
+        if (context == null) return;
         final Context appCtx = context.getApplicationContext();
-        NETWORK_EXECUTOR.execute(() -> ensureRamIndexLoaded(appCtx));
+        NETWORK_EXECUTOR.execute(() -> {
+            try {
+                FoodCatalogHelper.getInstance(appCtx);
+            } catch (Exception ignored) {
+            }
+            if (RAM_PERSISTENT_INDEX == null) {
+                ensureRamIndexLoaded(appCtx);
+            }
+        });
     }
 
     private static synchronized List<FoodMatch> ensureRamIndexLoaded(Context context) {
@@ -276,17 +284,33 @@ public class GlobalFoodRepository {
         if (barcode.length() < 6) return null;
 
         Context appCtx = context != null ? context.getApplicationContext() : null;
+        String langPrefix = FoodCatalogHelper.isTurkishLocale() ? "tr:" : "en:";
+        String barcodeCacheKey = langPrefix + barcode;
 
-        FoodMatch memHit = MEMORY_BARCODE_CACHE.get(barcode);
+        FoodMatch memHit = MEMORY_BARCODE_CACHE.get(barcodeCacheKey);
         if (memHit != null) return memHit;
 
+        // 1. Önce yerel gömülü SQLite kataloğunu kontrol et (< 2 ms, offline hazır)
+        if (appCtx != null) {
+            try {
+                FoodMatch catalogHit = FoodCatalogHelper.getInstance(appCtx).findByBarcode(barcode);
+                if (catalogHit != null) {
+                    MEMORY_BARCODE_CACHE.put(barcodeCacheKey, catalogHit);
+                    return catalogHit;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        // 2. Önceki internet aramalarından önbelleğe alınan ürünleri kontrol et
         for (FoodMatch item : ensureRamIndexLoaded(appCtx)) {
             if (barcode.equals(item.barcode)) {
-                MEMORY_BARCODE_CACHE.put(barcode, item);
+                MEMORY_BARCODE_CACHE.put(barcodeCacheKey, item);
                 return item;
             }
         }
 
+        // 3. Çevrimiçi OpenFoodFacts API (TR + World paralel)
         String trProductUrl = "https://tr.openfoodfacts.org/api/v2/product/" + barcode + ".json";
         String worldProductUrl = "https://world.openfoodfacts.org/api/v2/product/" + barcode + ".json";
 
@@ -309,7 +333,6 @@ public class GlobalFoodRepository {
                     double carbs = candidate.nutriments.getResolvedCarbsPer100();
                     double fat = candidate.nutriments.getResolvedFatPer100();
                     String rawName = candidate.getBestName();
-                    // Eksik/bozuk veri satırlarını ele, ancak geçerli isimli 0 kcal içecekleri koru
                     boolean hasAnyMacro = protein > 0 || carbs > 0 || fat > 0;
                     if (kcal <= 0 && !hasAnyMacro && (rawName == null || rawName.trim().length() < 3)) {
                         continue;
@@ -339,7 +362,7 @@ public class GlobalFoodRepository {
                 srvGrams, srvLabel, new ParsedInput(), false
         );
 
-        MEMORY_BARCODE_CACHE.put(barcode, match);
+        MEMORY_BARCODE_CACHE.put(barcodeCacheKey, match);
         batchSaveProductsToCache(appCtx, Collections.singletonList(match));
         return match;
     }
@@ -357,26 +380,59 @@ public class GlobalFoodRepository {
     }
 
     public static List<FoodMatch> queryCacheInstant(Context context, String rawUserQuery, int maxResults) {
-        if (context == null || rawUserQuery == null || rawUserQuery.trim().length() < 2) {
-            return new ArrayList<>();
+        List<FoodMatch> results = new ArrayList<>();
+        if (context == null || rawUserQuery == null || rawUserQuery.trim().length() < 2 || maxResults <= 0) {
+            return results;
         }
         ParsedInput parsed = parseUserInput(rawUserQuery);
-        if (parsed.cleanQuery.length() < 2) return new ArrayList<>();
+        if (parsed.cleanQuery.length() < 2) return results;
 
+        Context appCtx = context.getApplicationContext();
+        Set<String> seenNames = new HashSet<>();
+
+        // 1. Gömülü SQLite kataloğundan anlık eşleşme (< 2 ms)
+        try {
+            List<FoodMatch> catalogHits = FoodCatalogHelper.getInstance(appCtx)
+                    .searchByParsedInput(parsed, maxResults);
+            for (FoodMatch hit : catalogHits) {
+                String norm = normalizeForSearch(hit.displayName);
+                if (!seenNames.contains(norm)) {
+                    seenNames.add(norm);
+                    results.add(hit);
+                    if (results.size() >= maxResults) return results;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        // 2. Temel tam gıda referansı
+        FoodMatch wholeFoodHit = resolveWholeFoodIfApplicable(parsed);
+        if (wholeFoodHit != null) {
+            String norm = normalizeForSearch(wholeFoodHit.displayName);
+            if (!seenNames.contains(norm)) {
+                seenNames.add(norm);
+                results.add(wholeFoodHit);
+                if (results.size() >= maxResults) return results;
+            }
+        }
+
+        // 3. RAM üzerindeki geçmiş API önbelleği
         List<FoodMatch> source = RAM_PERSISTENT_INDEX;
         if (source == null) {
-            warmUpCacheIndexAsync(context);
-            return new ArrayList<>();
+            warmUpCacheIndexAsync(appCtx);
+            return results;
         }
-        return filterRamIndex(source, parsed, new HashSet<>(), maxResults);
+        results.addAll(filterRamIndex(source, parsed, seenNames, maxResults - results.size()));
+        return results;
     }
 
     @WorkerThread
     public static List<FoodMatch> searchGlobalFoodsSync(Context context, String rawUserQuery, int maxResults) {
         List<FoodMatch> results = new ArrayList<>();
-        if (rawUserQuery == null || rawUserQuery.trim().isEmpty()) return results;
+        if (rawUserQuery == null || rawUserQuery.trim().isEmpty() || maxResults <= 0) return results;
 
-        String cacheKey = normalizeForSearch(rawUserQuery) + "|" + maxResults;
+        String langPrefix = FoodCatalogHelper.isTurkishLocale() ? "tr:" : "en:";
+        String cacheKey = langPrefix + normalizeForSearch(rawUserQuery) + "|" + maxResults;
         List<FoodMatch> memCachedList = MEMORY_QUERY_CACHE.get(cacheKey);
         if (memCachedList != null && !memCachedList.isEmpty()) {
             return new ArrayList<>(memCachedList);
@@ -386,15 +442,41 @@ public class GlobalFoodRepository {
         ParsedInput parsed = parseUserInput(rawUserQuery);
         if (parsed.cleanQuery.isEmpty()) return results;
 
-        FoodMatch wholeFoodHit = resolveWholeFoodIfApplicable(parsed);
-        if (wholeFoodHit != null) {
-            results.add(wholeFoodHit);
-            if (maxResults == 1) {
-                MEMORY_QUERY_CACHE.put(cacheKey, new ArrayList<>(results));
-                return results;
+        Set<String> seenBarcodes = new HashSet<>();
+        Set<String> seenNames = new HashSet<>();
+
+        // 1. Yerel SQLite kataloğu (çift dilli, barkodlu ve porsiyonlu)
+        if (appCtx != null) {
+            try {
+                List<FoodMatch> catalogHits = FoodCatalogHelper.getInstance(appCtx)
+                        .searchByParsedInput(parsed, maxResults);
+                for (FoodMatch hit : catalogHits) {
+                    if (results.size() >= maxResults) break;
+                    if (!hit.barcode.isEmpty()) seenBarcodes.add(hit.barcode);
+                    seenNames.add(normalizeForSearch(hit.displayName));
+                    results.add(hit);
+                }
+            } catch (Exception ignored) {
             }
         }
 
+        // 2. Temel tam gıda referansı
+        FoodMatch wholeFoodHit = resolveWholeFoodIfApplicable(parsed);
+        if (wholeFoodHit != null && results.size() < maxResults) {
+            String wholeNorm = normalizeForSearch(wholeFoodHit.displayName);
+            if (!seenNames.contains(wholeNorm)) {
+                seenNames.add(wholeNorm);
+                results.add(wholeFoodHit);
+            }
+        }
+
+        // Tekli otomatik çözümlemelerde (MainActivity / DietPlanImporter) yerel eşleşme varsa ağı bekleme
+        if (maxResults == 1 && !results.isEmpty()) {
+            MEMORY_QUERY_CACHE.put(cacheKey, new ArrayList<>(results));
+            return results;
+        }
+
+        // 3. Çevrimiçi OpenFoodFacts araması (internet kapalıysa zaman aşımına takılmadan yerel sonuçları korur)
         String trV2Url = "https://tr.openfoodfacts.org/api/v2/search";
         String worldV2Url = "https://world.openfoodfacts.org/api/v2/search";
 
@@ -425,12 +507,6 @@ public class GlobalFoodRepository {
             fWorld.cancel(true);
         }
 
-        Set<String> seenBarcodes = new HashSet<>();
-        Set<String> seenNames = new HashSet<>();
-        if (wholeFoodHit != null) {
-            seenNames.add(normalizeForSearch(wholeFoodHit.displayName));
-        }
-
         List<ScoredCandidate> scoredList = new ArrayList<>();
         List<FoodMatch> itemsToBatchCache = new ArrayList<>();
 
@@ -446,10 +522,8 @@ public class GlobalFoodRepository {
             double protein = item.nutriments.getResolvedProteinPer100(srvGrams);
             double carbs = item.nutriments.getResolvedCarbsPer100();
             double fat = item.nutriments.getResolvedFatPer100();
-            String rawName = name;
-            // Eksik/bozuk veri satırlarını ele, ancak geçerli isimli 0 kcal içecekleri koru
             boolean hasAnyMacro = protein > 0 || carbs > 0 || fat > 0;
-            if (kcal100 <= 0 && !hasAnyMacro && (rawName == null || rawName.trim().length() < 3)) {
+            if (kcal100 <= 0 && !hasAnyMacro && name.trim().length() < 3) {
                 continue;
             }
 
@@ -464,9 +538,9 @@ public class GlobalFoodRepository {
             seenNames.add(normNameKey);
 
             int roundedKcal100 = (int) Math.round(kcal100);
-            double prot100 = round1(item.nutriments.getResolvedProteinPer100(srvGrams));
-            double carb100 = round1(item.nutriments.getResolvedCarbsPer100());
-            double fat100 = round1(item.nutriments.getResolvedFatPer100());
+            double prot100 = round1(protein);
+            double carb100 = round1(carbs);
+            double fat100 = round1(fat);
             String srvLabel = item.getResolvedPortionLabel();
 
             FoodMatch match = buildMatch(
@@ -475,7 +549,7 @@ public class GlobalFoodRepository {
             );
             itemsToBatchCache.add(match);
             if (!barcode.isEmpty()) {
-                MEMORY_BARCODE_CACHE.put(barcode, match);
+                MEMORY_BARCODE_CACHE.put(langPrefix + barcode, match);
             }
 
             int score = computeRelevanceScore(normNameKey, queryTokens, prot100, carb100, fat100);
@@ -514,15 +588,17 @@ public class GlobalFoodRepository {
         WholeFoodRef matchedRef = null;
         for (Map.Entry<String, WholeFoodRef> entry : WHOLE_FOOD_REFS.entrySet()) {
             String key = entry.getKey();
-            if (norm.equals(key) || norm.contains(key)) {
+            String normEn = normalizeForSearch(entry.getValue().displayEn);
+            if (norm.equals(key) || norm.contains(key) || norm.equals(normEn) || norm.contains(normEn)) {
                 matchedRef = entry.getValue();
                 break;
             }
         }
         if (matchedRef == null) return null;
 
-        boolean isTr = Locale.getDefault().getLanguage().startsWith("tr");
+        boolean isTr = FoodCatalogHelper.isTurkishLocale();
         String displayName = isTr ? matchedRef.displayTr : matchedRef.displayEn;
+        String defaultUnit = isTr ? matchedRef.unitTr : matchedRef.unitEn;
 
         double totalGrams;
         String portionLabel;
@@ -531,11 +607,11 @@ public class GlobalFoodRepository {
             portionLabel = Math.round(totalGrams) + " " + parsed.unitSuffix;
         } else if (parsed.explicitCount > 0) {
             totalGrams = parsed.explicitCount * matchedRef.unitGrams;
-            String uName = !parsed.countUnitName.isEmpty() ? parsed.countUnitName : matchedRef.unitName;
+            String uName = !parsed.countUnitName.isEmpty() ? parsed.countUnitName : defaultUnit;
             portionLabel = Math.round(parsed.explicitCount) + " " + uName + " (" + Math.round(totalGrams) + "g)";
         } else {
             totalGrams = matchedRef.unitGrams;
-            portionLabel = "1 " + matchedRef.unitName + " (" + Math.round(totalGrams) + "g)";
+            portionLabel = "1 " + defaultUnit + " (" + Math.round(totalGrams) + "g)";
         }
 
         double ratio = totalGrams / 100.0;
@@ -552,7 +628,7 @@ public class GlobalFoodRepository {
                 matchedRef.carb100,
                 matchedRef.fat100,
                 matchedRef.unitGrams,
-                matchedRef.unitName,
+                defaultUnit,
                 calcCal,
                 calcProt,
                 calcCarbs,
@@ -602,7 +678,7 @@ public class GlobalFoodRepository {
         return score;
     }
 
-    private static FoodMatch buildMatch(
+    static FoodMatch buildMatch(
             String barcode,
             String displayName,
             int kcalPer100,
@@ -625,7 +701,7 @@ public class GlobalFoodRepository {
                 double totalMass = parsed.explicitCount * servingQty;
                 ratio = totalMass / 100.0;
                 portionText = Math.round(parsed.explicitCount) + "x (" + Math.round(totalMass) + "g)";
-            } else if ("bardak".equals(parsed.countUnitName) || "kase".equals(parsed.countUnitName) || "fincan".equals(parsed.countUnitName)) {
+            } else if (isLiquidContainerUnit(parsed.countUnitName)) {
                 double totalMl = parsed.explicitCount * 200.0;
                 ratio = totalMl / 100.0;
                 portionText = Math.round(parsed.explicitCount) + " " + parsed.countUnitName + " (" + Math.round(totalMl) + "g/ml)";
@@ -635,7 +711,7 @@ public class GlobalFoodRepository {
             }
         } else if (servingQty > 0 && servingQty <= 500) {
             ratio = servingQty / 100.0;
-            portionText = !servingLabel.isEmpty() ? servingLabel : (Math.round(servingQty) + "g");
+            portionText = (servingLabel != null && !servingLabel.isEmpty()) ? servingLabel : (Math.round(servingQty) + "g");
         } else {
             ratio = 1.0;
             portionText = "100g/ml";
@@ -664,11 +740,18 @@ public class GlobalFoodRepository {
         );
     }
 
-    private static ParsedInput parseUserInput(String rawInput) {
+    private static boolean isLiquidContainerUnit(String unit) {
+        return "bardak".equals(unit) || "kase".equals(unit) || "fincan".equals(unit)
+                || "cup".equals(unit) || "cups".equals(unit)
+                || "glass".equals(unit) || "glasses".equals(unit)
+                || "bowl".equals(unit) || "bowls".equals(unit);
+    }
+
+    static ParsedInput parseUserInput(String rawInput) {
         ParsedInput out = new ParsedInput();
         String working = rawInput.trim();
 
-        Matcher metricM = Pattern.compile("(?iu)\\b(\\d+(?:[.,]\\d+)?)\\s*(gr|g|gram|ml)\\b").matcher(working);
+        Matcher metricM = Pattern.compile("(?iu)\\b(\\d+(?:[.,]\\d+)?)\\s*(gr|g|gram|grams|ml)\\b").matcher(working);
         if (metricM.find()) {
             try {
                 out.explicitGramsOrMl = Double.parseDouble(metricM.group(1).replace(",", "."));
@@ -680,7 +763,7 @@ public class GlobalFoodRepository {
         }
 
         if (out.explicitGramsOrMl < 0) {
-            Matcher bigMetricM = Pattern.compile("(?iu)\\b(\\d+(?:[.,]\\d+)?)\\s*(l|lt|litre|kg)\\b").matcher(working);
+            Matcher bigMetricM = Pattern.compile("(?iu)\\b(\\d+(?:[.,]\\d+)?)\\s*(l|lt|litre|liter|liters|kg)\\b").matcher(working);
             if (bigMetricM.find()) {
                 try {
                     double val = Double.parseDouble(bigMetricM.group(1).replace(",", "."));
@@ -694,7 +777,9 @@ public class GlobalFoodRepository {
         }
 
         if (out.explicitGramsOrMl < 0) {
-            Matcher countM = Pattern.compile("(?iu)\\b(\\d+(?:[.,]\\d+)?)\\s*(adet|tane|bardak|kase|fincan|paket|dilim|kutu|porsiyon)\\b").matcher(working);
+            Matcher countM = Pattern.compile(
+                    "(?iu)\\b(\\d+(?:[.,]\\d+)?)\\s*(adet|tane|bardak|kase|fincan|paket|dilim|kutu|porsiyon|piece|pieces|cup|cups|glass|glasses|bowl|bowls|pack|packs|packet|packets|slice|slices|can|cans|bar|bars|serving|servings)\\b"
+            ).matcher(working);
             if (countM.find()) {
                 try {
                     out.explicitCount = Double.parseDouble(countM.group(1).replace(",", "."));

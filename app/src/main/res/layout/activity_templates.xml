@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:fillViewport="true"
     android:fitsSystemWindows="true">
 
-    <LinearLayout
+<LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
@@ -156,7 +157,7 @@
                 android:layout_width="76dp"
                 android:layout_height="48dp"
                 android:layout_marginEnd="6dp"
-                android:backgroundTint="#E2E8F0"
+                android:backgroundTint="@color/jestra_input_bg"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:maxLines="1"
@@ -164,8 +165,9 @@
                 android:minHeight="48dp"
                 android:padding="0dp"
                 android:text="@string/reset_btn"
-                android:textColor="#334155"
+                android:textColor="@color/jestra_text_primary"
                 android:textSize="12sp" />
+
 
             <Button
                 android:id="@+id/btnAddExtraMeal"
@@ -189,4 +191,4 @@
             android:layout_height="wrap_content"
             android:nestedScrollingEnabled="false" />
     </LinearLayout>
-</ScrollView>
+</androidx.core.widget.NestedScrollView>

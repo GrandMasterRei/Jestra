@@ -1,6 +1,7 @@
 package com.example.jestra.ui;
 
 import android.app.AlertDialog;
+import android.app.DatePickerDialog;
 import android.content.Context;
 import android.os.Bundle;
 import android.text.InputType;
@@ -62,6 +63,22 @@ public class HistoryActivity extends AppCompatActivity {
         db = AppDatabase.getDatabase(this);
 
         tvSelectedDate = findViewById(R.id.tvSelectedDate);
+        tvSelectedDate.setOnClickListener(v -> {
+            DatePickerDialog datePickerDialog = new DatePickerDialog(
+                    HistoryActivity.this,
+                    (view, year, month, dayOfMonth) -> {
+                        selectedCal.set(Calendar.YEAR, year);
+                        selectedCal.set(Calendar.MONTH, month);
+                        selectedCal.set(Calendar.DAY_OF_MONTH, dayOfMonth);
+                        observeSelectedDate();
+                    },
+                    selectedCal.get(Calendar.YEAR),
+                    selectedCal.get(Calendar.MONTH),
+                    selectedCal.get(Calendar.DAY_OF_MONTH)
+            );
+            datePickerDialog.getDatePicker().setMaxDate(System.currentTimeMillis());
+            datePickerDialog.show();
+        });
         tvDayTotals = findViewById(R.id.tvDayTotals);
         tvEmptyHistory = findViewById(R.id.tvEmptyHistory);
         btnNextDay = findViewById(R.id.btnNextDay);

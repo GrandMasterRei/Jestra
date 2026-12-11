@@ -15,6 +15,7 @@ import com.example.jestra.R;
 import com.example.jestra.data.AppDatabase;
 import com.example.jestra.data.SessionManager;
 import com.example.jestra.data.User;
+import com.example.jestra.util.InsetsUtils;
 import com.example.jestra.util.PasswordHasher;
 import com.example.jestra.widget.JestraWidgetProvider;
 
@@ -39,6 +40,7 @@ public class LoginActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_login);
+        InsetsUtils.applyKeyboardInsets(findViewById(R.id.scrollView));
 
         sessionManager = new SessionManager(this);
         db = AppDatabase.getDatabase(this);

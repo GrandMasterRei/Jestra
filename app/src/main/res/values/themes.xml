@@ -1,16 +1,25 @@
-﻿<resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Theme.Jestra" parent="Theme.MaterialComponents.Light.NoActionBar">
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.Jestra" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="colorPrimary">@color/jestra_coral</item>
-        <item name="colorPrimaryVariant">@color/jestra_carbon</item>
+        <item name="colorPrimaryVariant">@color/jestra_coral</item>
         <item name="colorOnPrimary">@color/white</item>
         <item name="colorSecondary">@color/jestra_cyan</item>
-        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorSecondaryVariant">@color/jestra_cyan</item>
+        <item name="colorOnSecondary">@color/jestra_alabaster</item>
+        <item name="android:colorBackground">@color/jestra_alabaster</item>
         <item name="android:windowBackground">@color/jestra_alabaster</item>
+        <item name="colorSurface">@color/jestra_card_white</item>
+        <item name="colorOnSurface">@color/jestra_text_primary</item>
+        <item name="android:textColorPrimary">@color/jestra_text_primary</item>
+        <item name="android:textColorSecondary">@color/jestra_text_secondary</item>
         <item name="android:statusBarColor">@color/jestra_alabaster</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/jestra_alabaster</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
         <item name="android:fontFamily">sans-serif</item>
         <item name="materialButtonStyle">@style/Widget.Jestra.Button</item>
-        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/jestra_carbon</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/jestra_alabaster</item>
         <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_jestra_logo</item>
     </style>
 
@@ -23,7 +32,6 @@
         <item name="android:stateListAnimator">@null</item>
     </style>
 
-    <!-- Widget yüzer detay kartı için saydam pencere teması -->
     <style name="Theme.Jestra.Overlay" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="colorPrimary">@color/jestra_coral</item>
         <item name="colorSecondary">@color/jestra_cyan</item>

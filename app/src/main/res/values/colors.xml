@@ -1,28 +1,26 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Yüzeyler: Sıfır sarı tonu, net kontrast -->
-    <color name="jestra_alabaster">#F4F6F9</color>
-    <color name="jestra_card_white">#FFFFFF</color>
-    <color name="jestra_input_bg">#F8FAFC</color>
-    <color name="jestra_border">#E2E8F0</color>
+    <color name="jestra_alabaster">#0B1120</color>
+    <color name="jestra_card_white">#11192C</color>
+    <color name="jestra_input_bg">#172136</color>
+    <color name="jestra_border">#263348</color>
 
-    <!-- Ana Marka Renkleri: Koyu Lacivert + İmza Turuncusu + Okyanus Mavisi -->
-    <color name="jestra_carbon">#0F172A</color>
+    <color name="jestra_carbon">#172136</color>
     <color name="jestra_carbon_elevated">#1E293B</color>
 
-    <color name="jestra_coral">#FF5A36</color>
-    <color name="jestra_coral_soft">#FFF1EE</color>
+    <color name="jestra_coral">#F43F5E</color>
+    <color name="jestra_coral_soft">#2C1822</color>
 
-    <color name="jestra_cyan">#0284C7</color>
-    <color name="jestra_cyan_soft">#E0F2FE</color>
+    <color name="jestra_cyan">#22D3EE</color>
+    <color name="jestra_cyan_soft">#112B3C</color>
 
     <color name="jestra_amber">#F59E0B</color>
 
-    <color name="jestra_text_primary">#0F172A</color>
-    <color name="jestra_text_secondary">#64748B</color>
+    <color name="jestra_text_primary">#F8FAFC</color>
+    <color name="jestra_text_secondary">#94A3B8</color>
 
-    <color name="jestra_danger">#DC2626</color>
-    <color name="jestra_danger_soft">#FEE2E2</color>
+    <color name="jestra_danger">#FB7185</color>
+    <color name="jestra_danger_soft">#2C1822</color>
 
     <color name="white">#FFFFFFFF</color>
 </resources>

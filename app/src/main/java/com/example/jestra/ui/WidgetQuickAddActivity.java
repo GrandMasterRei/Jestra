@@ -15,6 +15,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.widget.ArrayAdapter;
@@ -52,6 +53,7 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
 
 public class WidgetQuickAddActivity extends AppCompatActivity {
 
@@ -317,6 +319,19 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
         hsvFrequentRow.setVisibility(View.GONE);
         resetInputsForAnother();
 
+        if (isWater) {
+            if (etFoodInput != null) etFoodInput.clearFocus();
+            if (etKcalInput != null) etKcalInput.clearFocus();
+
+            View focused = getCurrentFocus();
+            BentoUiKit.hideKeyboard(this, focused != null ? focused : getWindow().getDecorView());
+
+            int adjustFlags = getWindow().getAttributes().softInputMode
+                    & WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST;
+            getWindow().setSoftInputMode(
+                    WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | adjustFlags);
+        }
+
         layoutLiveDetailSection.setVisibility(View.GONE);
         layoutSessionItemsList.removeAllViews();
 
@@ -326,6 +341,7 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
         doneLp.leftMargin = isWater ? 0 : BentoUiKit.dp(this, 6);
         btnDone.setLayoutParams(doneLp);
     }
+
 
     private void handleScannedBarcode(String barcode) {
         if (pendingInstantCacheRunnable != null) {
@@ -980,7 +996,9 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
         activeSelectedFood = null;
         if (etFoodInput != null) {
             etFoodInput.setText("");
-            etFoodInput.requestFocus();
+            if (!MODE_WATER.equals(mode)) {
+                etFoodInput.requestFocus();
+            }
         }
         if (etKcalInput != null) etKcalInput.setText("");
         if (layoutPortionAdjuster != null) layoutPortionAdjuster.setVisibility(View.GONE);
@@ -990,4 +1008,5 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
         }
         if (tvInlineFeedback != null) tvInlineFeedback.setVisibility(View.GONE);
     }
+
 }
