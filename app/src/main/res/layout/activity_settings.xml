@@ -51,6 +51,8 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:text="@string/current_target_weight"
                     android:textColor="@color/jestra_text_secondary"
                     android:textSize="13sp" />
@@ -59,7 +61,9 @@
                     android:id="@+id/tvBodyWeightSummary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
                     android:textColor="@color/jestra_text_primary"
                     android:textSize="14sp"
                     tools:text="70.0 kg → 70.0 kg" />
@@ -69,7 +73,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginVertical="12dp"
-                android:background="@color/jestra_border" />
+                android:background="@color/jestra_border"
+                android:importantForAccessibility="no" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -82,6 +87,8 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:text="@string/fat_waist_label"
                     android:textColor="@color/jestra_text_secondary"
                     android:textSize="13sp" />
@@ -90,7 +97,9 @@
                     android:id="@+id/tvBodyExtraSummary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
                     android:text="@string/not_specified"
                     android:textColor="@color/jestra_text_primary"
                     android:textSize="13sp" />
@@ -101,6 +110,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:backgroundTint="@color/jestra_carbon"
+                android:ellipsize="end"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:maxLines="1"
@@ -138,6 +148,8 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:text="@string/calorie_target_label"
                     android:textColor="@color/jestra_text_secondary"
                     android:textSize="13sp" />
@@ -146,7 +158,9 @@
                     android:id="@+id/tvGoalCalorie"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
                     android:textColor="@color/jestra_coral"
                     android:textSize="14sp"
                     tools:text="2200 kcal" />
@@ -156,7 +170,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginVertical="12dp"
-                android:background="@color/jestra_border" />
+                android:background="@color/jestra_border"
+                android:importantForAccessibility="no" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -168,6 +183,8 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:text="@string/protein_target_label"
                     android:textColor="@color/jestra_text_secondary"
                     android:textSize="13sp" />
@@ -176,7 +193,9 @@
                     android:id="@+id/tvGoalProtein"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
                     android:textColor="@color/jestra_text_primary"
                     android:textSize="14sp"
                     tools:text="150 g" />
@@ -186,7 +205,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginVertical="12dp"
-                android:background="@color/jestra_border" />
+                android:background="@color/jestra_border"
+                android:importantForAccessibility="no" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -199,6 +219,8 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:text="@string/water_target_label"
                     android:textColor="@color/jestra_text_secondary"
                     android:textSize="13sp" />
@@ -207,7 +229,9 @@
                     android:id="@+id/tvGoalWater"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
                     android:textColor="@color/jestra_cyan"
                     android:textSize="14sp"
                     tools:text="2500 ml" />
@@ -218,6 +242,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:backgroundTint="@color/jestra_coral_soft"
+                android:ellipsize="end"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:maxLines="1"
@@ -254,7 +279,9 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
                     android:text="@string/confirmation_sounds"
                     android:textColor="@color/jestra_text_primary"
                     android:textSize="14sp" />
@@ -264,6 +291,7 @@
                     android:layout_width="88dp"
                     android:layout_height="48dp"
                     android:backgroundTint="@color/jestra_cyan_soft"
+                    android:ellipsize="end"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:maxLines="1"
@@ -279,7 +307,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginVertical="12dp"
-                android:background="@color/jestra_border" />
+                android:background="@color/jestra_border"
+                android:importantForAccessibility="no" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -296,7 +325,9 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:ellipsize="end"
                         android:fontFamily="sans-serif-medium"
+                        android:maxLines="1"
                         android:text="@string/app_language_label"
                         android:textColor="@color/jestra_text_primary"
                         android:textSize="14sp" />
@@ -306,6 +337,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
                         android:text="@string/system_language_auto"
                         android:textColor="@color/jestra_text_secondary"
                         android:textSize="12sp" />
@@ -316,6 +349,7 @@
                     android:layout_width="88dp"
                     android:layout_height="48dp"
                     android:backgroundTint="@color/jestra_alabaster"
+                    android:ellipsize="end"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:maxLines="1"
@@ -325,6 +359,38 @@
                     android:text="@string/change_btn"
                     android:textColor="@color/jestra_text_primary"
                     android:textSize="12sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="12dp"
+                android:background="@color/jestra_border"
+                android:importantForAccessibility="no" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:text="@string/daily_reminder_label"
+                    android:textColor="@color/jestra_text_primary"
+                    android:textSize="14sp" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchDailyReminder"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:contentDescription="@string/daily_reminder_label"
+                    android:minHeight="48dp" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

@@ -174,6 +174,14 @@
     <string name="sound_off">Kapalı</string>
     <string name="app_language_label">Uygulama Dili</string>
     <string name="system_language_auto">Sistem Dili (Otomatik)</string>
+    <string name="daily_reminder_label">Günlük Su ve Öğün Hatırlatıcı</string>
+    <string name="notif_channel_log_name">Sessiz Kayıt Geçmişi</string>
+    <string name="notif_channel_reminder_name">Günlük Hatırlatıcılar</string>
+    <string name="reminder_notif_title">Jestra Günlük Hatırlatıcı</string>
+    <string name="reminder_notif_body">Bugünkü su tüketimini ve öğünlerini kaydetmeyi unutma!</string>
+    <string name="reminder_enabled_toast">Günlük su ve öğün hatırlatıcısı açıldı</string>
+    <string name="reminder_disabled_toast">Günlük su ve öğün hatırlatıcısı kapatıldı</string>
+    <string name="notification_permission_denied_toast">Hatırlatıcılar için bildirim izni gereklidir</string>
 
     <!-- Widget & Hızlı Detay Kartı -->
     <string name="quick_food_title">Besin &amp; Kalori</string>
@@ -219,7 +227,7 @@
     <string name="warn_goal_weight_mismatch">Bilgi: Hedef yönü, girdiğiniz hedef kiloya (%1$.1f kg) göre uyarlandı.</string>
     <string name="warn_cal_below_bmr">Uyarı: Girilen kalori bazal metabolizmanızın (%1$d kcal) altında, kas kaybı riski oluşturabilir.</string>
     <string name="warn_cal_too_high">Uyarı: Günlük enerji ihtiyacınızın (%1$d kcal) çok üzerinde, hızlı yağlanmaya yol açabilir.</string>
-    <string name="warn_water_low">Warning: Kilonuza göre su hedefi düşük (%1$d ml önerilir).</string>
+    <string name="warn_water_low">Uyarı: Kilonuza göre su hedefi düşük (%1$d ml önerilir).</string>
     <string name="warn_water_high">Uyarı: Kilonuza göre su hedefi aşırı yüksek (%1$d ml önerilir).</string>
 
     <!-- Ayarlar Detayları -->
@@ -243,4 +251,39 @@
     <string name="food_item_name_grams_format">%1$s (%2$sg)</string>
     <string name="language_turkish">Türkçe</string>
     <string name="language_english">English</string>
+
+    <!-- Barkod Okuyucu -->
+    <string name="scan_barcode_title">Ürün Barkodu Okut</string>
+    <string name="barcode_permission_denied">Kamera izni verilmedi. Aşağıdan barkodu elle girebilirsin.</string>
+    <string name="barcode_manual_hint">Barkod numarası (örn. 869...)</string>
+    <string name="barcode_lookup_btn">Bul</string>
+    <string name="barcode_invalid_toast">Geçerli bir barkod numarası gir.</string>
+    <string name="barcode_camera_error">Kamera başlatılamadı: %1$s</string>
+
+    <!-- Öğün Planı & Kayıt Biçimleri -->
+    <string name="meal_macro_badge_format">%1$d kcal • %2$dg Protein</string>
+    <string name="badge_water">SU</string>
+    <string name="badge_skipped">ATLANDI</string>
+    <string name="badge_habit">RUTİN</string>
+    <string name="log_skipped_today">Bugün pas geçildi</string>
+    <string name="log_macros_full_format">%1$d kcal • Protein: %2$.0fg • Karb: %3$.0fg • Yağ: %4$.0fg</string>
+    <string name="log_macros_simple_format">%1$d kcal • Protein: %2$.1fg</string>
+    <string name="skipped_suffix">\u0020(Atlandı)</string>
+
+    <!-- Geçmiş & Düzenleme Diyalogları -->
+    <string name="history_today_prefix">Bugün • %1$s</string>
+    <string name="history_day_totals_format">%1$d kcal  •  %2$.1fg Protein  •  %3$d ml Su</string>
+    <string name="water_amount_hint">Su Miktarı (ml)</string>
+    <string name="edit_water_log_title">Su Kaydını Düzenle</string>
+    <string name="water_log_title_format">Su (+%1$d ml)</string>
+    <string name="edit_meal_log_title">Öğün Kaydını Düzenle</string>
+    <string name="calories_hint">Kalori (kcal)</string>
+    <string name="water_gt_zero_error">Su miktarı 0\'dan büyük olmalı</string>
+    <string name="invalid_calorie_error">Geçerli bir kalori değeri girin (0 veya üzeri)</string>
+    <string name="invalid_protein_error">Geçerli bir protein değeri girin (0 veya üzeri)</string>
+
+    <!-- Hedef Doğrulama -->
+    <string name="invalid_calorie_goal_error">Kalori hedefi 800 ile 15000 kcal arasında olmalı</string>
+    <string name="invalid_protein_goal_error">Protein hedefi 1 ile 1000 g arasında olmalı</string>
+    <string name="invalid_water_goal_error">Su hedefi 500 ile 15000 ml arasında olmalı</string>
 </resources>

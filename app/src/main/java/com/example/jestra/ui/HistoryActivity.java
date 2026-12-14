@@ -1,5 +1,6 @@
 package com.example.jestra.ui;
 
+import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.content.Context;
 import android.os.Bundle;
@@ -9,7 +10,9 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.LiveData;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -20,6 +23,7 @@ import com.example.jestra.data.AppDatabase;
 import com.example.jestra.data.DailyLog;
 import com.example.jestra.data.SessionManager;
 import com.example.jestra.util.BentoUiKit;
+import com.example.jestra.util.JestraUtils;
 import com.example.jestra.widget.JestraWidgetProvider;
 
 import java.text.SimpleDateFormat;
@@ -27,6 +31,10 @@ import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Geçmiş günlere ait su ve öğün kayıtlarını tarih seçici ile listeleyen,
+ * düzenleyen ve silen geçmiş kayıt ekranı.
+ */
 public class HistoryActivity extends AppCompatActivity {
 
     private AppDatabase db;
@@ -42,10 +50,6 @@ public class HistoryActivity extends AppCompatActivity {
     @Override
     protected void attachBaseContext(Context newBase) {
         super.attachBaseContext(JestraWidgetProvider.getLocalizedContext(newBase));
-    }
-
-    private boolean isTurkish() {
-        return getResources().getConfiguration().getLocales().get(0).getLanguage().startsWith("tr");
     }
 
     @Override
@@ -120,13 +124,8 @@ public class HistoryActivity extends AppCompatActivity {
             observeSelectedDate();
         });
 
-        // Ekran döndürüldüğünde önceki seçili tarihi geri yükle
         if (savedInstanceState != null) {
-            long savedTime = savedInstanceState.getLong(
-                    "SELECTED_DATE_MS",
-                    -1L
-            );
-
+            long savedTime = savedInstanceState.getLong("SELECTED_DATE_MS", -1L);
             if (savedTime != -1L) {
                 selectedCal.setTimeInMillis(savedTime);
             }
@@ -135,26 +134,18 @@ public class HistoryActivity extends AppCompatActivity {
         observeSelectedDate();
     }
 
-    // SEÇİLİ TARİHİN KAYITLARINI GÖZLEMLE
     private void observeSelectedDate() {
-        boolean isTr = isTurkish();
-
-        String dbDate = new SimpleDateFormat(
-                "yyyy-MM-dd",
-                Locale.US
-        ).format(selectedCal.getTime());
+        String dbDate = new SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                .format(selectedCal.getTime());
 
         String todayStr = AppDatabase.getTodayDateString();
         boolean isToday = dbDate.equals(todayStr);
 
-        String displayDate = new SimpleDateFormat(
-                "d MMMM yyyy",
-                Locale.getDefault()
-        ).format(selectedCal.getTime());
+        String displayDate = new SimpleDateFormat("d MMMM yyyy", Locale.getDefault())
+                .format(selectedCal.getTime());
 
-        String todayPrefix = isTr ? "Bugün • " : "Today • ";
         tvSelectedDate.setText(
-                isToday ? todayPrefix + displayDate : displayDate
+                isToday ? getString(R.string.history_today_prefix, displayDate) : displayDate
         );
 
         btnNextDay.setEnabled(!isToday);
@@ -167,13 +158,10 @@ public class HistoryActivity extends AppCompatActivity {
         currentLiveData = db.appDao().getDailyLogsLive(userId, dbDate);
 
         currentLiveData.observe(this, logs -> {
-
             adapter.setLogs(logs);
 
             tvEmptyHistory.setVisibility(
-                    logs == null || logs.isEmpty()
-                            ? View.VISIBLE
-                            : View.GONE
+                    logs == null || logs.isEmpty() ? View.VISIBLE : View.GONE
             );
 
             int cal = 0;
@@ -188,10 +176,8 @@ public class HistoryActivity extends AppCompatActivity {
                 }
             }
 
-            tvDayTotals.setText(String.format(
-                    Locale.US,
-                    isTr ? "%d kcal  •  %.1fg Protein  •  %d ml Su"
-                            : "%d kcal  •  %.1fg Protein  •  %d ml Water",
+            tvDayTotals.setText(getString(
+                    R.string.history_day_totals_format,
                     cal,
                     prot,
                     water
@@ -199,102 +185,119 @@ public class HistoryActivity extends AppCompatActivity {
         });
     }
 
-    // Türkçe klavye "12,5" üretebilir; Double.parseDouble sadece "12.5" kabul eder
-    private double parseDecimal(String raw) throws NumberFormatException {
-        return Double.parseDouble(raw.trim().replace(',', '.'));
-    }
-
-    // KAYIT DÜZENLEME
     private void showEditLogDialog(DailyLog log) {
-        boolean isTr = isTurkish();
         final Context appContext = getApplicationContext();
-
         LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
         if ("WATER".equals(log.category)) {
             EditText etWater = BentoUiKit.createDialogInput(
-                    this, isTr ? "Su Miktarı (ml)" : "Water Amount (ml)",
+                    this, getString(R.string.water_amount_hint),
                     InputType.TYPE_CLASS_NUMBER, 5, false);
             etWater.setText(String.valueOf(log.waterMl));
             layout.addView(etWater);
 
-            BentoUiKit.darkDialogBuilder(this)
-                    .setTitle(isTr ? "Su Kaydını Düzenle" : "Edit Water Log")
+            AlertDialog dialog = BentoUiKit.darkDialogBuilder(this)
+                    .setTitle(getString(R.string.edit_water_log_title))
                     .setView(layout)
-                    .setPositiveButton(isTr ? "Kaydet" : "Save", (d, w) -> {
-                        BentoUiKit.hideKeyboard(this, etWater);
-                        int ml = log.waterMl;
-                        try {
-                            ml = Integer.parseInt(etWater.getText().toString().trim());
-                        } catch (Exception ignored) {
-                        }
-                        if (ml > 0) {
-                            log.waterMl = ml;
-                            log.title = (isTr ? "Su (+" : "Water (+") + ml + " ml)";
-                            AppDatabase.databaseWriteExecutor.execute(() -> {
-                                db.appDao().updateLog(log);
-                                JestraWidgetProvider.refreshAllWidgets(appContext);
-                            });
-                        }
-                    })
-                    .setNegativeButton(isTr ? "İptal" : "Cancel", (d, w) -> BentoUiKit.hideKeyboard(this, etWater))
-                    .show();
+                    .setPositiveButton(getString(R.string.save), null)
+                    .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etWater))
+                    .create();
+
+            dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                Integer ml = JestraUtils.parseStrictInt(etWater.getText().toString());
+                if (ml == null || ml <= 0 || ml > 15000) {
+                    String err = getString(R.string.water_gt_zero_error);
+                    etWater.setError(err);
+                    etWater.requestFocus();
+                    Toast.makeText(this, err, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                BentoUiKit.hideKeyboard(this, etWater);
+                dialog.dismiss();
+
+                log.waterMl = ml;
+                log.title = getString(R.string.water_log_title_format, ml);
+                AppDatabase.databaseWriteExecutor.execute(() -> {
+                    db.appDao().updateLog(log);
+                    JestraWidgetProvider.refreshAllWidgets(appContext);
+                });
+            }));
+
+            dialog.show();
         } else {
             EditText etTitle = BentoUiKit.createDialogInput(
-                    this, isTr ? "Öğün Adı" : "Meal Name",
+                    this, getString(R.string.meal_name_hint),
                     InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 80, false);
             etTitle.setText(log.title);
             layout.addView(etTitle);
 
             EditText etCal = BentoUiKit.createDialogInput(
-                    this, isTr ? "Kalori (kcal)" : "Calories (kcal)",
+                    this, getString(R.string.calories_hint),
                     InputType.TYPE_CLASS_NUMBER, 5, true);
             etCal.setText(String.valueOf(log.calories));
             layout.addView(etCal);
 
             EditText etProt = BentoUiKit.createDialogInput(
-                    this, "Protein (g)",
+                    this, getString(R.string.protein_hint),
                     InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 6, true);
             etProt.setText(String.valueOf(log.protein));
             layout.addView(etProt);
 
-            BentoUiKit.darkDialogBuilder(this)
-                    .setTitle(isTr ? "Öğün Kaydını Düzenle" : "Edit Meal Log")
+            AlertDialog dialog = BentoUiKit.darkDialogBuilder(this)
+                    .setTitle(getString(R.string.edit_meal_log_title))
                     .setView(layout)
-                    .setPositiveButton(isTr ? "Kaydet" : "Save", (d, w) -> {
-                        BentoUiKit.hideKeyboard(this, etProt);
-                        String title = etTitle.getText().toString().trim();
-                        if (!title.isEmpty()) {
-                            log.title = title;
-                        }
-                        try {
-                            log.calories = Integer.parseInt(etCal.getText().toString().trim());
-                        } catch (Exception ignored) {
-                        }
-                        try {
-                            log.protein = parseDecimal(etProt.getText().toString());
-                        } catch (NumberFormatException ignored) {
-                        }
-                        AppDatabase.databaseWriteExecutor.execute(() -> {
-                            db.appDao().updateLog(log);
-                            JestraWidgetProvider.refreshAllWidgets(appContext);
-                        });
-                    })
-                    .setNegativeButton(isTr ? "İptal" : "Cancel", (d, w) -> BentoUiKit.hideKeyboard(this, etProt))
-                    .show();
+                    .setPositiveButton(getString(R.string.save), null)
+                    .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etProt))
+                    .create();
+
+            dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String title = etTitle.getText().toString().trim();
+                if (title.isEmpty()) {
+                    String err = getString(R.string.food_name_required);
+                    etTitle.setError(err);
+                    etTitle.requestFocus();
+                    Toast.makeText(this, err, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                Integer parsedCal = JestraUtils.parseStrictInt(etCal.getText().toString());
+                if (parsedCal == null || parsedCal <= 0 || parsedCal > 10000) {
+                    String err = getString(R.string.calorie_gt_zero);
+                    etCal.setError(err);
+                    etCal.requestFocus();
+                    Toast.makeText(this, err, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                String rawProt = etProt.getText().toString().trim();
+                Double parsedProt = rawProt.isEmpty() ? 0.0 : JestraUtils.parseStrictDouble(rawProt);
+                if (parsedProt == null || parsedProt < 0.0 || parsedProt > 1000.0) {
+                    String err = getString(R.string.invalid_protein_error);
+                    etProt.setError(err);
+                    etProt.requestFocus();
+                    Toast.makeText(this, err, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                BentoUiKit.hideKeyboard(this, etProt);
+                dialog.dismiss();
+
+                log.title = title;
+                log.calories = parsedCal;
+                log.protein = Math.round(parsedProt * 10.0) / 10.0;
+                AppDatabase.databaseWriteExecutor.execute(() -> {
+                    db.appDao().updateLog(log);
+                    JestraWidgetProvider.refreshAllWidgets(appContext);
+                });
+            }));
+
+            dialog.show();
         }
     }
 
-    // EKRAN DURUMUNU KAYDET
     @Override
-    protected void onSaveInstanceState(
-            @androidx.annotation.NonNull Bundle outState
-    ) {
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-
-        outState.putLong(
-                "SELECTED_DATE_MS",
-                selectedCal.getTimeInMillis()
-        );
+        outState.putLong("SELECTED_DATE_MS", selectedCal.getTimeInMillis());
     }
 }

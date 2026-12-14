@@ -21,6 +21,10 @@ import com.example.jestra.widget.JestraWidgetProvider;
 
 import java.util.Locale;
 
+/**
+ * Kullanıcı e-posta ve şifre doğrulamasını gerçekleştiren, mevcut oturumu
+ * kontrol eden ve kayıt ekranına yönlendirme sağlayan giriş ekranı.
+ */
 public class LoginActivity extends AppCompatActivity {
 
     private static boolean hasPlayedColdLaunchAnim = false;
@@ -125,27 +129,35 @@ public class LoginActivity extends AppCompatActivity {
         setBusy(true);
 
         AppDatabase.databaseWriteExecutor.execute(() -> {
-            User user = db.appDao().getUserByEmail(email);
-            boolean valid = user != null && PasswordHasher.verify(password, user.password);
+            try {
+                User user = db.appDao().getUserByEmail(email);
+                boolean valid = user != null && PasswordHasher.verify(password, user.password);
 
-            if (valid && PasswordHasher.isLegacy(user.password)) {
-                user.password = PasswordHasher.hash(password);
-                db.appDao().updateUser(user);
-            }
-
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-
-                if (valid) {
-                    sessionManager.createLoginSession(user.id, user.fullName, user.email);
-                    JestraWidgetProvider.refreshAllWidgets(this);
-                    goToMain();
-                } else {
-                    setBusy(false);
-                    etPassword.setError(getString(R.string.wrong_credentials_error));
-                    etPassword.requestFocus();
+                if (valid && PasswordHasher.isLegacy(user.password)) {
+                    user.password = PasswordHasher.hash(password);
+                    db.appDao().updateUser(user);
                 }
-            });
+
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+
+                    if (valid) {
+                        sessionManager.createLoginSession(user.id, user.fullName, user.email);
+                        JestraWidgetProvider.refreshAllWidgets(this);
+                        goToMain();
+                    } else {
+                        setBusy(false);
+                        etPassword.setError(getString(R.string.wrong_credentials_error));
+                        etPassword.requestFocus();
+                    }
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        setBusy(false);
+                    }
+                });
+            }
         });
     }
 }

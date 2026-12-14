@@ -9,6 +9,7 @@ import androidx.room.RoomDatabase;
 
 import com.example.jestra.R;
 import com.example.jestra.network.GlobalFoodRepository;
+import com.example.jestra.util.JestraUtils;
 import com.example.jestra.widget.JestraWidgetProvider;
 
 import java.text.SimpleDateFormat;
@@ -21,6 +22,11 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+/**
+ * Uygulamanın ana Room veritabanı sınıfı.
+ * Singleton veritabanı örneğini, arka plan yazma havuzunu, varsayılan kullanıcı verilerini
+ * ve süresi geçen öğünlerin otomatik atlanma mantığını yönetir.
+ */
 @Database(
         entities = {
                 User.class,
@@ -121,15 +127,6 @@ public abstract class AppDatabase extends RoomDatabase {
         return set != null && set.contains(String.valueOf(mealPlanId));
     }
 
-    private static boolean isTurkishUi(Context localizedContext) {
-        if (localizedContext == null) {
-            return Locale.getDefault().getLanguage().startsWith("tr");
-        }
-        String lang = localizedContext.getResources().getConfiguration()
-                .getLocales().get(0).getLanguage();
-        return lang.startsWith("tr");
-    }
-
     /**
      * Saat penceresi (endHour) geçmiş ve bugün henüz tamamlanmamış öğünleri
      * otomatik olarak SKIPPED_MEAL (Atlandı) kaydeder ve sırayı sonraki öğüne devreder.
@@ -166,7 +163,7 @@ public abstract class AppDatabase extends RoomDatabase {
 
             Context loc = context != null
                     ? JestraWidgetProvider.getLocalizedContext(context) : null;
-            boolean isTr = isTurkishUi(loc);
+            boolean isTr = JestraUtils.isTurkish(loc);
             String suffix = isTr ? " (Atlandı)" : " (Skipped)";
 
             boolean changed = false;
@@ -201,51 +198,6 @@ public abstract class AppDatabase extends RoomDatabase {
             }
 
             return changed;
-        }
-    }
-
-    /**
-     * Otomatik Atlandı olan bir öğünü "Düzelt" ile Tamamlandı (MEAL) durumuna çevirir.
-     * (Önceki sürümle uyumluluk için duruyor; kullanmıyorsan silebilirsin.)
-     * Bu metot da arka plan thread'inden çağrılmalı.
-     */
-    public static void recoverSkippedMealAsCompletedSync(AppDao dao, int userId, MealPlan meal) {
-        if (userId == -1 || meal == null || dao == null) return;
-
-        synchronized (MEAL_STATE_LOCK) {
-            String today = getTodayDateString();
-            boolean alreadyCompleted = false;
-
-            List<DailyLog> todayLogs = dao.getDailyLogsSync(userId, today);
-            if (todayLogs != null) {
-                for (DailyLog log : todayLogs) {
-                    if (log == null || log.mealPlanId != meal.id) continue;
-
-                    if ("SKIPPED_MEAL".equals(log.category)) {
-                        dao.deleteLogById(log.id);
-                    } else if ("MEAL".equals(log.category)) {
-                        alreadyCompleted = true;
-                    }
-                }
-            }
-
-            // Zaten tamamlanmış kayıt varsa kalorileri ikinci kez ekleme.
-            if (alreadyCompleted) return;
-
-            DailyLog completed = new DailyLog(
-                    userId,
-                    meal.id,
-                    meal.mealName,
-                    "MEAL",
-                    meal.totalCalories,
-                    meal.totalProtein,
-                    0.0,
-                    0.0,
-                    0,
-                    System.currentTimeMillis(),
-                    today
-            );
-            dao.insertLog(completed);
         }
     }
 
@@ -304,7 +256,6 @@ public abstract class AppDatabase extends RoomDatabase {
         db.runInTransaction(() -> {
             AppDao dao = db.appDao();
             dao.insertQuickTrigger(new QuickTrigger(userId, "WATER", "Su", "CIRCLE", 200));
-            dao.insertQuickTrigger(new QuickTrigger(userId, "ROUTINE", "Günlük Rutin", "SWIPE_RIGHT", 0));
             dao.insertMealPlan(new MealPlan(userId, "Kahvaltı", "TICK", 7, 11, 1));
             dao.insertMealPlan(new MealPlan(userId, "Öğle Yemeği", "TICK", 12, 16, 2));
             dao.insertMealPlan(new MealPlan(userId, "Akşam Yemeği", "TICK", 17, 22, 3));

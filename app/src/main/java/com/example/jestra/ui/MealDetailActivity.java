@@ -1,5 +1,7 @@
 package com.example.jestra.ui;
 
+import android.app.AlertDialog;
+import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
@@ -25,6 +27,9 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.lifecycle.AndroidViewModel;
+import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -34,12 +39,17 @@ import com.example.jestra.data.MealItem;
 import com.example.jestra.data.MealPlan;
 import com.example.jestra.network.GlobalFoodRepository;
 import com.example.jestra.util.BentoUiKit;
+import com.example.jestra.util.JestraUtils;
 import com.example.jestra.widget.JestraWidgetProvider;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Seçilen öğün planının saat aralığını ve besin içeriğini yöneten; metin araması,
+ * barkod tarama veya manuel giriş ile besin ekleyip toplam makroları güncelleyen ekran.
+ */
 public class MealDetailActivity extends AppCompatActivity {
 
     private AppDatabase db;
@@ -50,6 +60,57 @@ public class MealDetailActivity extends AppCompatActivity {
     private TextView tvMealName, tvMealMeta, tvMealTotals;
     private EditText etApiSearch;
     private ProgressBar progressApi;
+    private AlertDialog activeSearchDialog;
+    private MealDetailViewModel viewModel;
+
+    public static class MealDetailViewModel extends AndroidViewModel {
+        final MutableLiveData<Boolean> isSearching = new MutableLiveData<>(false);
+        final MutableLiveData<List<GlobalFoodRepository.FoodMatch>> searchResults = new MutableLiveData<>(null);
+        final MutableLiveData<GlobalFoodRepository.FoodMatch> selectedFoodForGrams = new MutableLiveData<>(null);
+        final MutableLiveData<Boolean> noMatchEvent = new MutableLiveData<>(false);
+
+        public MealDetailViewModel(@NonNull Application application) {
+            super(application);
+        }
+
+        void searchFood(String query) {
+            isSearching.setValue(true);
+            GlobalFoodRepository.NETWORK_EXECUTOR.execute(() -> {
+                try {
+                    List<GlobalFoodRepository.FoodMatch> matches =
+                            GlobalFoodRepository.searchGlobalFoodsSync(getApplication(), query, 15);
+                    isSearching.postValue(false);
+                    if (matches == null || matches.isEmpty()) {
+                        noMatchEvent.postValue(true);
+                    } else {
+                        searchResults.postValue(matches);
+                    }
+                } catch (Throwable t) {
+                    isSearching.postValue(false);
+                    noMatchEvent.postValue(true);
+                }
+            });
+        }
+
+        void lookupBarcode(String barcode) {
+            isSearching.setValue(true);
+            GlobalFoodRepository.NETWORK_EXECUTOR.execute(() -> {
+                try {
+                    GlobalFoodRepository.FoodMatch match =
+                            GlobalFoodRepository.lookupBarcodeSync(getApplication(), barcode);
+                    isSearching.postValue(false);
+                    if (match == null) {
+                        noMatchEvent.postValue(true);
+                    } else {
+                        selectedFoodForGrams.postValue(match);
+                    }
+                } catch (Throwable t) {
+                    isSearching.postValue(false);
+                    noMatchEvent.postValue(true);
+                }
+            });
+        }
+    }
 
     private static class StartForResult extends ActivityResultContract<Intent, ActivityResult> {
         @NonNull
@@ -99,6 +160,7 @@ public class MealDetailActivity extends AppCompatActivity {
         }
 
         db = AppDatabase.getDatabase(this);
+        viewModel = new ViewModelProvider(this).get(MealDetailViewModel.class);
 
         tvMealName = findViewById(R.id.tvDetailMealName);
         tvMealMeta = findViewById(R.id.tvDetailMealMeta);
@@ -107,6 +169,28 @@ public class MealDetailActivity extends AppCompatActivity {
         etApiSearch = findViewById(R.id.etDetailApiSearch);
         etApiSearch.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
         progressApi = findViewById(R.id.progressDetailApi);
+
+        viewModel.isSearching.observe(this, searching ->
+                progressApi.setVisibility(Boolean.TRUE.equals(searching) ? View.VISIBLE : View.GONE));
+        viewModel.noMatchEvent.observe(this, noMatch -> {
+            if (Boolean.TRUE.equals(noMatch)) {
+                viewModel.noMatchEvent.setValue(false);
+                Toast.makeText(this, getString(R.string.no_food_match), Toast.LENGTH_SHORT).show();
+            }
+        });
+        viewModel.searchResults.observe(this, items -> {
+            if (items != null && !items.isEmpty()) {
+                showSearchResultsDialog(items);
+            }
+        });
+        viewModel.selectedFoodForGrams.observe(this, food -> {
+            if (food != null) {
+                if (etApiSearch.getText().toString().trim().isEmpty()) {
+                    etApiSearch.setText(food.displayName);
+                }
+                showGramsPromptForApiFood(food);
+            }
+        });
 
         etApiSearch.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
@@ -140,6 +224,20 @@ public class MealDetailActivity extends AppCompatActivity {
         findViewById(R.id.btnManualAddFood).setOnClickListener(v -> showManualFoodDialog());
     }
 
+    @Override
+    protected void onDestroy() {
+        if (activeSearchDialog != null) {
+            if (activeSearchDialog.isShowing()) {
+                try {
+                    activeSearchDialog.dismiss();
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+            activeSearchDialog = null;
+        }
+        super.onDestroy();
+    }
+
     private void injectBarcodeButtonNextTo(View anchorButton) {
         if (anchorButton == null || !(anchorButton.getParent() instanceof LinearLayout)) return;
         LinearLayout parent = (LinearLayout) anchorButton.getParent();
@@ -150,6 +248,7 @@ public class MealDetailActivity extends AppCompatActivity {
 
         TextView btnBarcode = new TextView(this);
         btnBarcode.setText(isTr ? "Barkod" : "Barcode");
+        btnBarcode.setContentDescription(getString(R.string.scan_barcode_title));
         btnBarcode.setTextColor(Color.parseColor("#22D3EE"));
         btnBarcode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         btnBarcode.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -178,22 +277,7 @@ public class MealDetailActivity extends AppCompatActivity {
     }
 
     private void lookupScannedBarcodeForMeal(String barcode) {
-        final Context appContext = getApplicationContext();
-        progressApi.setVisibility(View.VISIBLE);
-        GlobalFoodRepository.NETWORK_EXECUTOR.execute(() -> {
-            GlobalFoodRepository.FoodMatch match =
-                    GlobalFoodRepository.lookupBarcodeSync(appContext, barcode);
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                progressApi.setVisibility(View.GONE);
-                if (match == null) {
-                    Toast.makeText(this, getString(R.string.no_food_match), Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                etApiSearch.setText(match.displayName);
-                showGramsPromptForApiFood(match);
-            });
-        });
+        viewModel.lookupBarcode(barcode);
     }
 
     private void loadMealPlanHeader() {
@@ -279,8 +363,11 @@ public class MealDetailActivity extends AppCompatActivity {
                 .setView(layout)
                 .setPositiveButton(getString(R.string.save), (d, w) -> {
                     BentoUiKit.hideKeyboard(this, etEnd);
-                    int sH = parseIntSafe(etStart.getText().toString(), currentMealPlan.startHour);
-                    int eH = parseIntSafe(etEnd.getText().toString(), currentMealPlan.endHour);
+                    Integer parsedStart = JestraUtils.parseStrictInt(etStart.getText().toString());
+                    Integer parsedEnd = JestraUtils.parseStrictInt(etEnd.getText().toString());
+
+                    int sH = parsedStart != null ? parsedStart : currentMealPlan.startHour;
+                    int eH = parsedEnd != null ? parsedEnd : currentMealPlan.endHour;
 
                     boolean isTr = Locale.getDefault().getLanguage().startsWith("tr");
                     if (sH < 0 || sH > 23 || eH < 0 || eH > 23 || sH >= eH) {
@@ -316,43 +403,47 @@ public class MealDetailActivity extends AppCompatActivity {
             etApiSearch.setError(getString(R.string.enter_search_query));
             return;
         }
-
-        final Context appContext = getApplicationContext();
-        progressApi.setVisibility(View.VISIBLE);
-        GlobalFoodRepository.NETWORK_EXECUTOR.execute(() -> {
-            List<GlobalFoodRepository.FoodMatch> matches =
-                    GlobalFoodRepository.searchGlobalFoodsSync(appContext, query, 15);
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                progressApi.setVisibility(View.GONE);
-                showSearchResultsDialog(matches);
-            });
-        });
+        viewModel.searchFood(query);
     }
 
     private void showSearchResultsDialog(List<GlobalFoodRepository.FoodMatch> items) {
-        if (items == null || items.isEmpty()) {
-            Toast.makeText(this, getString(R.string.no_food_match), Toast.LENGTH_SHORT).show();
+        if (isFinishing() || isDestroyed() || items == null || items.isEmpty()) {
+            return;
+        }
+        if (activeSearchDialog != null && activeSearchDialog.isShowing()) {
             return;
         }
 
-        boolean isTr = Locale.getDefault().getLanguage().startsWith("tr");
         List<String> labels = new ArrayList<>();
         for (GlobalFoodRepository.FoodMatch m : items) {
-            labels.add(isTr
-                    ? String.format(Locale.US, "%s (100g: %d kcal \u2022 Protein: %.0fg \u2022 Karb: %.0fg \u2022 Ya\u011f: %.0fg)",
-                    m.displayName, m.kcalPer100, m.proteinPer100, m.carbsPer100, m.fatPer100)
-                    : String.format(Locale.US, "%s (100g: %d kcal \u2022 Protein: %.0fg \u2022 Carbs: %.0fg \u2022 Fat: %.0fg)",
-                    m.displayName, m.kcalPer100, m.proteinPer100, m.carbsPer100, m.fatPer100));
+            String per100Macros = getString(
+                    R.string.log_macros_full_format,
+                    m.kcalPer100,
+                    m.proteinPer100,
+                    m.carbsPer100,
+                    m.fatPer100
+            );
+            labels.add(String.format(Locale.US, "%s (100g: %s)", m.displayName, per100Macros));
         }
 
-        BentoUiKit.darkDialogBuilder(this)
+        activeSearchDialog = BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.select_food_title))
-                .setItems(labels.toArray(new String[0]), (dialog, which) -> showGramsPromptForApiFood(items.get(which)))
+                .setItems(labels.toArray(new String[0]), (dialog, which) -> {
+                    GlobalFoodRepository.FoodMatch chosen = items.get(which);
+                    viewModel.searchResults.setValue(null);
+                    viewModel.selectedFoodForGrams.setValue(chosen);
+                })
+                .setOnCancelListener(d -> viewModel.searchResults.setValue(null))
                 .show();
     }
 
     private void showGramsPromptForApiFood(GlobalFoodRepository.FoodMatch food) {
+        if (isFinishing() || isDestroyed() || food == null) {
+            return;
+        }
+        if (activeSearchDialog != null && activeSearchDialog.isShowing()) {
+            activeSearchDialog.dismiss();
+        }
         LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
         EditText etGrams = BentoUiKit.createDialogInput(
@@ -362,14 +453,14 @@ public class MealDetailActivity extends AppCompatActivity {
         etGrams.setSelectAllOnFocus(true);
         layout.addView(etGrams);
 
-        BentoUiKit.darkDialogBuilder(this)
+        activeSearchDialog = BentoUiKit.darkDialogBuilder(this)
                 .setTitle(food.displayName)
                 .setView(layout)
                 .setPositiveButton(getString(R.string.add_to_meal_btn), (d, w) -> {
                     BentoUiKit.hideKeyboard(this, etGrams);
-                    int grams = parseIntSafe(etGrams.getText().toString(), 100);
-                    if (grams <= 0) grams = 100;
-                    if (grams > 5000) grams = 5000;
+                    viewModel.selectedFoodForGrams.setValue(null);
+                    Integer parsedGrams = JestraUtils.parseStrictInt(etGrams.getText().toString());
+                    int grams = (parsedGrams != null && parsedGrams > 0) ? Math.min(parsedGrams, 5000) : 100;
                     double ratio = grams / 100.0;
 
                     int finalCal = (int) Math.round(food.kcalPer100 * ratio);
@@ -381,7 +472,11 @@ public class MealDetailActivity extends AppCompatActivity {
                             mealPlanId, food.displayName, grams, finalCal, finalProt, finalCarbs, finalFat);
                     mutateItemsAndRecalculate(() -> db.appDao().insertMealItem(item));
                 })
-                .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etGrams))
+                .setNegativeButton(getString(R.string.cancel), (d, w) -> {
+                    BentoUiKit.hideKeyboard(this, etGrams);
+                    viewModel.selectedFoodForGrams.setValue(null);
+                })
+                .setOnCancelListener(d -> viewModel.selectedFoodForGrams.setValue(null))
                 .show();
     }
 
@@ -416,17 +511,17 @@ public class MealDetailActivity extends AppCompatActivity {
                         Toast.makeText(this, getString(R.string.food_name_required), Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    int grams = parseIntSafe(etGrams.getText().toString(), 100);
-                    if (grams <= 0) grams = 100;
-                    if (grams > 5000) grams = 5000;
 
-                    int cal = parseIntSafe(etCal.getText().toString(), 0);
-                    double prot = 0.0;
-                    try {
-                        prot = Double.parseDouble(etProt.getText().toString().trim().replace(',', '.'));
-                        if (prot < 0) prot = 0.0;
-                        if (prot > 1000) prot = 1000.0;
-                    } catch (Exception ignored) {}
+                    Integer parsedGrams = JestraUtils.parseStrictInt(etGrams.getText().toString());
+                    int grams = (parsedGrams != null && parsedGrams > 0) ? Math.min(parsedGrams, 5000) : 100;
+
+                    Integer parsedCal = JestraUtils.parseStrictInt(etCal.getText().toString());
+                    int cal = parsedCal != null ? parsedCal : 0;
+
+                    Double parsedProt = JestraUtils.parseStrictDouble(etProt.getText().toString());
+                    double prot = (parsedProt != null && parsedProt > 0.0)
+                            ? Math.min(Math.round(parsedProt * 10.0) / 10.0, 1000.0)
+                            : 0.0;
 
                     if (cal <= 0 || cal > 10000) {
                         Toast.makeText(this, getString(R.string.calorie_gt_zero), Toast.LENGTH_SHORT).show();
@@ -438,9 +533,5 @@ public class MealDetailActivity extends AppCompatActivity {
                 })
                 .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etProt))
                 .show();
-    }
-
-    private int parseIntSafe(String s, int def) {
-        try { return Integer.parseInt(s.trim()); } catch (Exception e) { return def; }
     }
 }

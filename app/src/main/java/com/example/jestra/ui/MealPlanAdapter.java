@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,6 +26,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+/**
+ * Günlük öğün şablonlarını saat aralığı, toplam kalori/protein bilgisi ve
+ * tamamlandı/atlandı durum rozetleriyle kart halinde gösteren adaptör.
+ */
 public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealViewHolder> {
 
     public interface OnMealActionListener {
@@ -100,6 +105,8 @@ public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealVi
         tvName.setTextColor(Color.parseColor("#F8FAFC"));
         tvName.setTextSize(16f);
         tvName.setTypeface(mediumTypeface);
+        tvName.setMaxLines(1);
+        tvName.setEllipsize(TextUtils.TruncateAt.END);
         nameBadgeRow.addView(tvName);
 
         TextView tvStatusBadge = new TextView(ctx);
@@ -110,6 +117,7 @@ public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealVi
         tvStatusBadge.setPadding((int) (8 * d), (int) (3 * d), (int) (8 * d), (int) (3 * d));
         tvStatusBadge.setTextSize(11f);
         tvStatusBadge.setTypeface(mediumTypeface);
+        tvStatusBadge.setMaxLines(1);
         tvStatusBadge.setVisibility(View.GONE);
         nameBadgeRow.addView(tvStatusBadge);
 
@@ -130,6 +138,7 @@ public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealVi
         tvMacroBadge.setPadding((int) (10 * d), (int) (5 * d), (int) (10 * d), (int) (5 * d));
         tvMacroBadge.setTextSize(12f);
         tvMacroBadge.setTypeface(mediumTypeface);
+        tvMacroBadge.setMaxLines(1);
         tvMacroBadge.setTextColor(Color.parseColor("#FB7185"));
         tvMacroBadge.setBackground(createPillDrawable("#2C1822", 10 * d));
         topRow.addView(tvMacroBadge);
@@ -153,6 +162,8 @@ public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealVi
         btnEdit.setTextColor(Color.parseColor("#22D3EE"));
         btnEdit.setTextSize(13f);
         btnEdit.setTypeface(mediumTypeface);
+        btnEdit.setMaxLines(1);
+        btnEdit.setEllipsize(TextUtils.TruncateAt.END);
         btnEdit.setBackground(createPillDrawable("#112B3C", 12 * d));
         bottomRow.addView(btnEdit);
 
@@ -164,6 +175,8 @@ public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealVi
         btnSkip.setTextColor(Color.parseColor("#CBD5E1"));
         btnSkip.setTextSize(13f);
         btnSkip.setTypeface(mediumTypeface);
+        btnSkip.setMaxLines(1);
+        btnSkip.setEllipsize(TextUtils.TruncateAt.END);
         btnSkip.setBackground(createPillDrawable("#1E293B", 12 * d));
         bottomRow.addView(btnSkip);
 
@@ -183,8 +196,11 @@ public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealVi
 
         if (plan.totalCalories > 0 || plan.totalProtein > 0.1) {
             holder.tvMacroBadge.setVisibility(View.VISIBLE);
-            holder.tvMacroBadge.setText(String.format(Locale.US, "%d kcal • %dg Protein",
-                    plan.totalCalories, Math.round(plan.totalProtein)));
+            holder.tvMacroBadge.setText(ctx.getString(
+                    R.string.meal_macro_badge_format,
+                    plan.totalCalories,
+                    Math.round(plan.totalProtein)
+            ));
         } else {
             holder.tvMacroBadge.setVisibility(View.GONE);
         }
@@ -208,19 +224,25 @@ public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealVi
             holder.btnSkip.setText(ctx.getString(R.string.undo_btn));
             holder.btnSkip.setTextColor(Color.parseColor("#F8FAFC"));
             holder.btnSkip.setBackground(createPillDrawable("#334155", 12 * d));
-            holder.btnSkip.setOnClickListener(v -> listener.onUndoSkipMeal(skipLogId, plan));
+            holder.btnSkip.setOnClickListener(v -> {
+                if (listener != null) listener.onUndoSkipMeal(skipLogId, plan);
+            });
         } else {
             holder.tvStatusBadge.setVisibility(View.GONE);
             holder.btnSkip.setVisibility(View.VISIBLE);
             holder.btnSkip.setText(ctx.getString(R.string.skip_btn));
             holder.btnSkip.setTextColor(Color.parseColor("#CBD5E1"));
             holder.btnSkip.setBackground(createPillDrawable("#1E293B", 12 * d));
-            holder.btnSkip.setOnClickListener(v -> listener.onSkipMeal(plan));
+            holder.btnSkip.setOnClickListener(v -> {
+                if (listener != null) listener.onSkipMeal(plan);
+            });
         }
 
-        holder.btnEdit.setOnClickListener(v -> listener.onEditMeal(plan));
+        holder.btnEdit.setOnClickListener(v -> {
+            if (listener != null) listener.onEditMeal(plan);
+        });
         holder.itemView.setOnLongClickListener(v -> {
-            listener.onDeleteMeal(plan);
+            if (listener != null) listener.onDeleteMeal(plan);
             return true;
         });
     }

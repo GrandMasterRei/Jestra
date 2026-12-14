@@ -75,6 +75,10 @@
             android:windowSoftInputMode="adjustResize" />
 
         <receiver
+            android:name=".service.ReminderReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".widget.JestraWidgetProvider"
             android:exported="false">
             <intent-filter>

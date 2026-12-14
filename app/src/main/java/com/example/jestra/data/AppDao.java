@@ -10,6 +10,10 @@ import androidx.room.Update;
 
 import java.util.List;
 
+/**
+ * Kullanıcı profilleri, hızlı tetikleyiciler, öğün planları, öğün malzemeleri
+ * ve günlük beslenme kayıtları için Room veri erişim arayüzü (DAO).
+ */
 @Dao
 public interface AppDao {
 
@@ -37,11 +41,7 @@ public interface AppDao {
     @Query("SELECT * FROM users WHERE id = :userId LIMIT 1")
     User getUserById(int userId);
 
-    @WorkerThread
-    @Query("SELECT * FROM users WHERE LOWER(email) = LOWER(:email) LIMIT 1")
-    User checkEmailExists(String email);
-
-    // --- HIZLI TETİKLEYİCİLER (SU & RUTİN) ---
+    // --- HIZLI TETİKLEYİCİLER (SU) ---
     @Insert
     void insertQuickTrigger(QuickTrigger trigger);
 

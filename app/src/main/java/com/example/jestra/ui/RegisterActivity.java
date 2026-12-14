@@ -1,4 +1,3 @@
-
 package com.example.jestra.ui;
 
 import android.content.Context;
@@ -16,6 +15,7 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
@@ -24,11 +24,16 @@ import com.example.jestra.data.AppDatabase;
 import com.example.jestra.data.SessionManager;
 import com.example.jestra.data.User;
 import com.example.jestra.util.InsetsUtils;
+import com.example.jestra.util.JestraUtils;
 import com.example.jestra.util.NutritionCalculator;
 import com.example.jestra.widget.JestraWidgetProvider;
 
 import java.util.Locale;
 
+/**
+ * Yeni kullanıcı kaydı, vücut ölçümlerine göre bilimsel günlük makro/su hedefi
+ * hesaplama ve profil doğrulama işlemlerini yöneten ekran.
+ */
 public class RegisterActivity extends AppCompatActivity {
 
     private static final int MIN_AGE = 10;
@@ -37,6 +42,10 @@ public class RegisterActivity extends AppCompatActivity {
     private static final float MAX_HEIGHT_CM = 250f;
     private static final float MIN_WEIGHT_KG = 30f;
     private static final float MAX_WEIGHT_KG = 300f;
+
+    private static final String KEY_LAST_UNIT_POS = "state_last_unit_pos";
+    private static final String KEY_PLAN_FEEDBACK_TEXT = "state_plan_feedback_text";
+    private static final String KEY_PLAN_FEEDBACK_WARNING = "state_plan_feedback_warning";
 
     private ScrollView svRegister;
     private View cardDailyTargets;
@@ -50,6 +59,7 @@ public class RegisterActivity extends AppCompatActivity {
     private AppDatabase db;
     private SessionManager sessionManager;
     private int lastUnitPos = 0;
+    private boolean isPlanFeedbackWarning = false;
     private volatile boolean isRegistering = false;
 
     @Override
@@ -87,6 +97,17 @@ public class RegisterActivity extends AppCompatActivity {
         etProtGoal = findViewById(R.id.etRegProteinGoal);
         etWaterGoal = findViewById(R.id.etRegWaterGoal);
         tvPlanFeedback = findViewById(R.id.tvPlanFeedback);
+
+        if (savedInstanceState != null) {
+            lastUnitPos = savedInstanceState.getInt(KEY_LAST_UNIT_POS, 0);
+            isPlanFeedbackWarning = savedInstanceState.getBoolean(KEY_PLAN_FEEDBACK_WARNING, false);
+            String savedFeedback = savedInstanceState.getString(KEY_PLAN_FEEDBACK_TEXT);
+            if (savedFeedback != null && !savedFeedback.isEmpty()) {
+                tvPlanFeedback.setText(savedFeedback);
+                int colorRes = isPlanFeedbackWarning ? R.color.jestra_danger : R.color.jestra_cyan;
+                tvPlanFeedback.setTextColor(ContextCompat.getColor(this, colorRes));
+            }
+        }
 
         ArrayAdapter<String> unitAdapter = new ArrayAdapter<>(
                 this,
@@ -175,10 +196,21 @@ public class RegisterActivity extends AppCompatActivity {
         findViewById(R.id.tvBackToLogin).setOnClickListener(v -> finish());
     }
 
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(KEY_LAST_UNIT_POS, lastUnitPos);
+        CharSequence feedback = tvPlanFeedback != null ? tvPlanFeedback.getText() : null;
+        if (feedback != null && feedback.length() > 0) {
+            outState.putString(KEY_PLAN_FEEDBACK_TEXT, feedback.toString());
+        }
+        outState.putBoolean(KEY_PLAN_FEEDBACK_WARNING, isPlanFeedbackWarning);
+    }
+
     private void convertExistingInputs(boolean toImperial) {
         String hStr = etHeight.getText().toString().trim();
         if (!hStr.isEmpty()) {
-            float h = parseFloatOr(hStr, 0f);
+            float h = JestraUtils.parseFloatOr(hStr, 0f);
             if (h > 0f) {
                 float converted = toImperial ? (h / 2.54f) : (h * 2.54f);
                 etHeight.setText(String.format(Locale.US, "%.1f", converted));
@@ -186,7 +218,7 @@ public class RegisterActivity extends AppCompatActivity {
         }
         String wStr = etWeight.getText().toString().trim();
         if (!wStr.isEmpty()) {
-            float w = parseFloatOr(wStr, 0f);
+            float w = JestraUtils.parseFloatOr(wStr, 0f);
             if (w > 0f) {
                 float converted = toImperial ? (w / 0.45359237f) : (w * 0.45359237f);
                 etWeight.setText(String.format(Locale.US, "%.1f", converted));
@@ -194,7 +226,7 @@ public class RegisterActivity extends AppCompatActivity {
         }
         String twStr = etTargetWeight.getText().toString().trim();
         if (!twStr.isEmpty()) {
-            float tw = parseFloatOr(twStr, 0f);
+            float tw = JestraUtils.parseFloatOr(twStr, 0f);
             if (tw > 0f) {
                 float converted = toImperial ? (tw / 0.45359237f) : (tw * 0.45359237f);
                 etTargetWeight.setText(String.format(Locale.US, "%.1f", converted));
@@ -204,13 +236,13 @@ public class RegisterActivity extends AppCompatActivity {
 
     private float getMetricHeightCm() {
         boolean isImperial = spUnitSystem.getSelectedItemPosition() == 1;
-        float raw = parseFloatOr(etHeight.getText().toString(), isImperial ? 69f : 175f);
+        float raw = JestraUtils.parseFloatOr(etHeight.getText().toString(), isImperial ? 69f : 175f);
         return isImperial ? raw * 2.54f : raw;
     }
 
     private float getMetricWeightKg() {
         boolean isImperial = spUnitSystem.getSelectedItemPosition() == 1;
-        float raw = parseFloatOr(etWeight.getText().toString(), isImperial ? 154f : 70f);
+        float raw = JestraUtils.parseFloatOr(etWeight.getText().toString(), isImperial ? 154f : 70f);
         return isImperial ? raw * 0.45359237f : raw;
     }
 
@@ -220,13 +252,13 @@ public class RegisterActivity extends AppCompatActivity {
         if (rawStr.isEmpty()) {
             return currentKg;
         }
-        float raw = parseFloatOr(rawStr, isImperial ? (currentKg / 0.45359237f) : currentKg);
+        float raw = JestraUtils.parseFloatOr(rawStr, isImperial ? (currentKg / 0.45359237f) : currentKg);
         return isImperial ? raw * 0.45359237f : raw;
     }
 
     private NutritionCalculator.PlanResult buildCurrentReference() {
         String gender = spGender.getSelectedItemPosition() == 1 ? "FEMALE" : "MALE";
-        int age = parseIntOr(etAge.getText().toString(), 25);
+        int age = JestraUtils.parseIntOr(etAge.getText().toString(), 25);
         int heightCm = Math.round(getMetricHeightCm());
         float weightKg = getMetricWeightKg();
         float targetKg = getMetricTargetWeightKg(weightKg);
@@ -259,32 +291,59 @@ public class RegisterActivity extends AppCompatActivity {
     }
 
     private void runScientificCalculation() {
-        int age = parseIntOr(etAge.getText().toString(), 0);
-        float heightRaw = parseFloatOr(etHeight.getText().toString(), 0f);
-        float weightRaw = parseFloatOr(etWeight.getText().toString(), 0f);
-
-        if (age < MIN_AGE || age > MAX_AGE) {
+        Integer ageInput = JestraUtils.parseStrictInt(etAge.getText().toString());
+        if (ageInput == null || ageInput < MIN_AGE || ageInput > MAX_AGE) {
             etAge.setError(getString(R.string.invalid_age_error));
             etAge.requestFocus();
+            Toast.makeText(this, getString(R.string.invalid_age_error), Toast.LENGTH_SHORT).show();
             return;
         }
-        if (heightRaw <= 0f) {
-            etHeight.setError(etHeight.getHint());
+
+        boolean isImperial = spUnitSystem.getSelectedItemPosition() == 1;
+
+        Float heightInput = JestraUtils.parseStrictFloat(etHeight.getText().toString());
+        float heightCmValue = heightInput == null ? -1f
+                : (isImperial ? heightInput * 2.54f : heightInput);
+        if (heightInput == null || heightCmValue < MIN_HEIGHT_CM || heightCmValue > MAX_HEIGHT_CM) {
+            etHeight.setError(getString(R.string.invalid_height_error));
             etHeight.requestFocus();
+            Toast.makeText(this, getString(R.string.invalid_height_error), Toast.LENGTH_SHORT).show();
             return;
         }
-        if (weightRaw <= 0f) {
-            etWeight.setError(etWeight.getHint());
+
+        Float weightInput = JestraUtils.parseStrictFloat(etWeight.getText().toString());
+        float weightKgValue = weightInput == null ? -1f
+                : (isImperial ? weightInput * 0.45359237f : weightInput);
+        if (weightInput == null || weightKgValue < MIN_WEIGHT_KG || weightKgValue > MAX_WEIGHT_KG) {
+            etWeight.setError(getString(R.string.invalid_weight_error));
             etWeight.requestFocus();
+            Toast.makeText(this, getString(R.string.invalid_weight_error), Toast.LENGTH_SHORT).show();
             return;
+        }
+
+        String rawTargetStr = etTargetWeight.getText().toString().trim();
+        if (!rawTargetStr.isEmpty()) {
+            Float targetInput = JestraUtils.parseStrictFloat(rawTargetStr);
+            float targetKgValue = targetInput == null ? -1f
+                    : (isImperial ? targetInput * 0.45359237f : targetInput);
+            if (targetInput == null || targetKgValue < MIN_WEIGHT_KG || targetKgValue > MAX_WEIGHT_KG) {
+                etTargetWeight.setError(getString(R.string.invalid_weight_error));
+                etTargetWeight.requestFocus();
+                Toast.makeText(this, getString(R.string.invalid_weight_error), Toast.LENGTH_SHORT).show();
+                return;
+            }
         }
 
         NutritionCalculator.PlanResult res = buildCurrentReference();
 
+        etCalGoal.setError(null);
+        etProtGoal.setError(null);
+        etWaterGoal.setError(null);
         etCalGoal.setText(String.valueOf(res.recommendedCalories));
         etProtGoal.setText(String.valueOf(res.recommendedProtein));
         etWaterGoal.setText(String.valueOf(res.recommendedWaterMl));
 
+        isPlanFeedbackWarning = res.isWarning;
         tvPlanFeedback.setText(res.statusMessage);
         int colorRes = res.isWarning ? R.color.jestra_danger : R.color.jestra_cyan;
         tvPlanFeedback.setTextColor(ContextCompat.getColor(this, colorRes));
@@ -305,50 +364,72 @@ public class RegisterActivity extends AppCompatActivity {
         if (name.isEmpty()) {
             etName.setError(getString(R.string.name_required_error));
             etName.requestFocus();
+            Toast.makeText(this, getString(R.string.name_required_error), Toast.LENGTH_SHORT).show();
             return;
         }
         if (email.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
             etEmail.setError(getString(R.string.invalid_email_error));
             etEmail.requestFocus();
+            Toast.makeText(this, getString(R.string.invalid_email_error), Toast.LENGTH_SHORT).show();
             return;
         }
         if (password.length() < 4) {
             etPassword.setError(getString(R.string.short_password_error));
             etPassword.requestFocus();
+            Toast.makeText(this, getString(R.string.short_password_error), Toast.LENGTH_SHORT).show();
             return;
         }
 
-        Integer ageInput = parseStrictInt(etAge.getText().toString());
+        Integer ageInput = JestraUtils.parseStrictInt(etAge.getText().toString());
         if (ageInput == null || ageInput < MIN_AGE || ageInput > MAX_AGE) {
             etAge.setError(getString(R.string.invalid_age_error));
             etAge.requestFocus();
+            Toast.makeText(this, getString(R.string.invalid_age_error), Toast.LENGTH_SHORT).show();
             return;
         }
         final int age = ageInput;
 
         boolean isImperial = spUnitSystem.getSelectedItemPosition() == 1;
 
-        Float heightInput = parseStrictFloat(etHeight.getText().toString());
+        Float heightInput = JestraUtils.parseStrictFloat(etHeight.getText().toString());
         float heightCmValue = heightInput == null ? -1f
                 : (isImperial ? heightInput * 2.54f : heightInput);
         if (heightInput == null || heightCmValue < MIN_HEIGHT_CM || heightCmValue > MAX_HEIGHT_CM) {
             etHeight.setError(getString(R.string.invalid_height_error));
             etHeight.requestFocus();
+            Toast.makeText(this, getString(R.string.invalid_height_error), Toast.LENGTH_SHORT).show();
             return;
         }
         final int heightCm = Math.round(heightCmValue);
 
-        Float weightInput = parseStrictFloat(etWeight.getText().toString());
+        Float weightInput = JestraUtils.parseStrictFloat(etWeight.getText().toString());
         float weightKgValue = weightInput == null ? -1f
                 : (isImperial ? weightInput * 0.45359237f : weightInput);
         if (weightInput == null || weightKgValue < MIN_WEIGHT_KG || weightKgValue > MAX_WEIGHT_KG) {
             etWeight.setError(getString(R.string.invalid_weight_error));
             etWeight.requestFocus();
+            Toast.makeText(this, getString(R.string.invalid_weight_error), Toast.LENGTH_SHORT).show();
             return;
         }
         final float weightKg = weightKgValue;
 
-        float targetKg = getMetricTargetWeightKg(weightKg);
+        String rawTargetStr = etTargetWeight.getText().toString().trim();
+        float targetKg;
+        if (rawTargetStr.isEmpty()) {
+            targetKg = weightKg;
+        } else {
+            Float targetInput = JestraUtils.parseStrictFloat(rawTargetStr);
+            float parsedTargetKg = targetInput == null ? -1f
+                    : (isImperial ? targetInput * 0.45359237f : targetInput);
+            if (targetInput == null || parsedTargetKg < MIN_WEIGHT_KG || parsedTargetKg > MAX_WEIGHT_KG) {
+                etTargetWeight.setError(getString(R.string.invalid_weight_error));
+                etTargetWeight.requestFocus();
+                Toast.makeText(this, getString(R.string.invalid_weight_error), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            targetKg = parsedTargetKg;
+        }
+
         String gender = spGender.getSelectedItemPosition() == 1 ? "FEMALE" : "MALE";
         String goal = spGoalType.getSelectedItemPosition() == 0
                 ? "LOSE"
@@ -356,17 +437,40 @@ public class RegisterActivity extends AppCompatActivity {
 
         NutritionCalculator.PlanResult ref = buildCurrentReference();
 
-        int finalCal = parseIntOr(etCalGoal.getText().toString(), ref.recommendedCalories);
-        int finalProt = parseIntOr(etProtGoal.getText().toString(), ref.recommendedProtein);
-        int finalWater = parseIntOr(etWaterGoal.getText().toString(), ref.recommendedWaterMl);
-
-        if (finalCal < 800 || finalWater < 500) {
+        String rawCalStr = etCalGoal.getText().toString().trim();
+        Integer parsedCal = rawCalStr.isEmpty() ? ref.recommendedCalories : JestraUtils.parseStrictInt(rawCalStr);
+        if (parsedCal == null || parsedCal < 800 || parsedCal > 15000) {
+            etCalGoal.setError(getString(R.string.min_cal_water_toast));
+            etCalGoal.requestFocus();
             Toast.makeText(this, getString(R.string.min_cal_water_toast), Toast.LENGTH_SHORT).show();
             return;
         }
 
+        String rawProtStr = etProtGoal.getText().toString().trim();
+        Integer parsedProt = rawProtStr.isEmpty() ? ref.recommendedProtein : JestraUtils.parseStrictInt(rawProtStr);
+        if (parsedProt == null || parsedProt <= 0 || parsedProt > 1000) {
+            etProtGoal.setError(getString(R.string.values_gt_zero_toast));
+            etProtGoal.requestFocus();
+            Toast.makeText(this, getString(R.string.values_gt_zero_toast), Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String rawWaterStr = etWaterGoal.getText().toString().trim();
+        Integer parsedWater = rawWaterStr.isEmpty() ? ref.recommendedWaterMl : JestraUtils.parseStrictInt(rawWaterStr);
+        if (parsedWater == null || parsedWater < 500 || parsedWater > 15000) {
+            etWaterGoal.setError(getString(R.string.min_cal_water_toast));
+            etWaterGoal.requestFocus();
+            Toast.makeText(this, getString(R.string.min_cal_water_toast), Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        final int finalCal = parsedCal;
+        final int finalProt = parsedProt;
+        final int finalWater = parsedWater;
+
         NutritionCalculator.CustomEvalResult eval =
                 NutritionCalculator.evaluateCustomPlan(this, ref, weightKg, finalCal, finalWater);
+        isPlanFeedbackWarning = eval.isWarning;
         tvPlanFeedback.setText(eval.message);
         tvPlanFeedback.setTextColor(ContextCompat.getColor(
                 this, eval.isWarning ? R.color.jestra_danger : R.color.jestra_cyan));
@@ -443,40 +547,6 @@ public class RegisterActivity extends AppCompatActivity {
             if (imm != null) {
                 imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
             }
-        }
-    }
-
-    private Integer parseStrictInt(String s) {
-        try {
-            return Integer.parseInt(s.trim());
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private Float parseStrictFloat(String s) {
-        try {
-            return Float.parseFloat(s.trim().replace(",", "."));
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private int parseIntOr(String s, int fallback) {
-        try {
-            String t = s.trim();
-            return t.isEmpty() ? fallback : Integer.parseInt(t);
-        } catch (Exception e) {
-            return fallback;
-        }
-    }
-
-    private float parseFloatOr(String s, float fallback) {
-        try {
-            String t = s.trim().replace(",", ".");
-            return t.isEmpty() ? fallback : Float.parseFloat(t);
-        } catch (Exception e) {
-            return fallback;
         }
     }
 }

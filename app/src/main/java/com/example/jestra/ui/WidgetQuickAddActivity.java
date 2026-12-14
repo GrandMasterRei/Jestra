@@ -61,6 +61,10 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
     public static final String MODE_FOOD = "FOOD";
     public static final String MODE_WATER = "WATER";
 
+    private static final String KEY_MODE = "state_mode";
+    private static final String KEY_ACTIVE_CUSTOM_GRAMS = "state_active_custom_grams";
+    private static final String KEY_SESSION_LOG_IDS = "state_session_log_ids";
+
     private AppDatabase db;
     private int userId;
     private String mode = MODE_FOOD;
@@ -102,6 +106,7 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
     private double activeCustomGrams = 100.0;
 
     private final List<DailyLog> sessionAddedLogs = new ArrayList<>();
+    private ArrayList<Integer> pendingRestoredLogIds = null;
     private final AtomicInteger searchGeneration = new AtomicInteger(0);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Runnable pendingInstantCacheRunnable;
@@ -126,8 +131,41 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_widget_quick_add);
+
+        String restoredMode = null;
+        if (savedInstanceState != null) {
+            restoredMode = savedInstanceState.getString(KEY_MODE);
+            activeCustomGrams = savedInstanceState.getDouble(KEY_ACTIVE_CUSTOM_GRAMS, 100.0);
+            ArrayList<Integer> savedIds = savedInstanceState.getIntegerArrayList(KEY_SESSION_LOG_IDS);
+            if (savedIds != null && !savedIds.isEmpty()) {
+                synchronized (stateLock) {
+                    pendingRestoredLogIds = new ArrayList<>(savedIds);
+                }
+            }
+        }
+
         bindViewsAndListeners();
-        handleIntentAndInit(getIntent());
+        handleIntentAndInit(getIntent(), restoredMode);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(KEY_MODE, mode);
+        outState.putDouble(KEY_ACTIVE_CUSTOM_GRAMS, activeCustomGrams);
+        ArrayList<Integer> logIds = new ArrayList<>();
+        synchronized (stateLock) {
+            if (!sessionAddedLogs.isEmpty()) {
+                for (DailyLog log : sessionAddedLogs) {
+                    if (log != null && log.id > 0) {
+                        logIds.add(log.id);
+                    }
+                }
+            } else if (pendingRestoredLogIds != null) {
+                logIds.addAll(pendingRestoredLogIds);
+            }
+        }
+        outState.putIntegerArrayList(KEY_SESSION_LOG_IDS, logIds);
     }
 
     @Override
@@ -145,6 +183,7 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
             sessionAddedProt = 0.0;
             sessionAddedWater = 0;
             sessionAddedLogs.clear();
+            pendingRestoredLogIds = null;
         }
         activeSelectedFood = null;
         isCommitInProgress = false;
@@ -152,7 +191,7 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
         if (btnSubmitFood != null) {
             btnSubmitFood.setEnabled(true);
         }
-        handleIntentAndInit(intent);
+        handleIntentAndInit(intent, null);
     }
 
     @Override
@@ -168,7 +207,7 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    private void handleIntentAndInit(Intent intent) {
+    private void handleIntentAndInit(Intent intent, @Nullable String restoredMode) {
         SessionManager session = new SessionManager(this);
         userId = session.getUserId();
         if (userId == -1) {
@@ -176,7 +215,9 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
             return;
         }
 
-        String requestedMode = intent != null ? intent.getStringExtra(EXTRA_MODE) : null;
+        String requestedMode = restoredMode != null
+                ? restoredMode
+                : (intent != null ? intent.getStringExtra(EXTRA_MODE) : null);
         mode = MODE_WATER.equals(requestedMode) ? MODE_WATER : MODE_FOOD;
         db = AppDatabase.getDatabase(this);
 
@@ -527,6 +568,7 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
 
             final int snapCal, snapWater;
             final double snapProt, snapCarbs, snapFat;
+            final boolean hasSession;
             synchronized (stateLock) {
                 if (user != null) {
                     calGoal = Math.max(1, user.dailyCalorieGoal);
@@ -539,6 +581,27 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
                 currentFat = ft;
                 currentWater = w;
 
+                if (pendingRestoredLogIds != null && !pendingRestoredLogIds.isEmpty() && logs != null) {
+                    sessionAddedLogs.clear();
+                    sessionAddedCal = 0;
+                    sessionAddedProt = 0.0;
+                    sessionAddedWater = 0;
+                    for (Integer restoredId : pendingRestoredLogIds) {
+                        if (restoredId == null) continue;
+                        for (DailyLog log : logs) {
+                            if (log != null && log.id == restoredId) {
+                                sessionAddedLogs.add(log);
+                                sessionAddedCal += log.calories;
+                                sessionAddedProt = Math.round((sessionAddedProt + log.protein) * 10.0) / 10.0;
+                                sessionAddedWater += log.waterMl;
+                                break;
+                            }
+                        }
+                    }
+                    pendingRestoredLogIds = null;
+                }
+
+                hasSession = !sessionAddedLogs.isEmpty();
                 snapCal = currentCal;
                 snapProt = currentProt;
                 snapCarbs = currentCarbs;
@@ -552,8 +615,11 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
 
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                renderTopOverview(snapCal, snapProt, snapCarbs, snapFat, snapWater, false);
+                renderTopOverview(snapCal, snapProt, snapCarbs, snapFat, snapWater, hasSession);
                 renderFrequentChips(frequents);
+                if (hasSession) {
+                    expandAndRefreshSessionList();
+                }
             });
         });
     }

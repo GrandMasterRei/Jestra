@@ -35,6 +35,10 @@ import com.example.jestra.ui.WidgetQuickAddActivity;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Ana ekran widget'ı üzerinden günlük kalori/protein/su durumunu gösteren,
+ * tek dokunuşla su veya sıradaki öğün kaydı ekleyen ve son işlemi geri alan AppWidget sağlayıcısı.
+ */
 public class JestraWidgetProvider extends AppWidgetProvider {
 
     public static final String ACTION_ADD_WATER = "com.example.jestra.widget.ACTION_ADD_WATER";
@@ -196,8 +200,11 @@ public class JestraWidgetProvider extends AppWidgetProvider {
                         boolean reachedCalGoal = prevCal < calGoal && (prevCal + nextMeal.totalCalories) >= calGoal;
                         SoundHelper.playCategorySound(context, reachedCalGoal ? "GOAL_REACHED" : "MEAL");
                         NotificationHelper.sendLogNotification(context, localizedMeal,
-                                String.format(Locale.US, "%d kcal • %dg Protein",
-                                        nextMeal.totalCalories, Math.round(nextMeal.totalProtein)));
+                                locContext.getString(
+                                        R.string.meal_macro_badge_format,
+                                        nextMeal.totalCalories,
+                                        Math.round(nextMeal.totalProtein)
+                                ));
                     } else {
                         SoundHelper.playUnrecognizedHint(context);
                     }

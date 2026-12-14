@@ -37,6 +37,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.view.PreviewView;
 import androidx.core.content.ContextCompat;
 
+import com.example.jestra.R;
 import com.example.jestra.widget.JestraWidgetProvider;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.mlkit.vision.barcode.BarcodeScanner;
@@ -45,11 +46,14 @@ import com.google.mlkit.vision.barcode.BarcodeScanning;
 import com.google.mlkit.vision.barcode.common.Barcode;
 import com.google.mlkit.vision.common.InputImage;
 
-import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+/**
+ * CameraX ve ML Kit kullanarak ürün barkodlarını gerçek zamanlı okuyan
+ * ve okunamayan barkodlar için manuel numara girişi sunan tarayıcı ekranı.
+ */
 public class BarcodeScannerActivity extends AppCompatActivity {
 
     public static final String EXTRA_SCANNED_BARCODE = "EXTRA_SCANNED_BARCODE";
@@ -71,14 +75,9 @@ public class BarcodeScannerActivity extends AppCompatActivity {
                         if (granted) {
                             startCamera();
                         } else {
-                            boolean isTr = Locale.getDefault()
-                                    .getLanguage().startsWith("tr");
-
                             Toast.makeText(
                                     this,
-                                    isTr
-                                            ? "Kamera izni verilmedi. Aşağıdan barkodu elle girebilirsin."
-                                            : "Camera permission denied. You can enter barcode manually below.",
+                                    getString(R.string.barcode_permission_denied),
                                     Toast.LENGTH_LONG
                             ).show();
                         }
@@ -124,9 +123,6 @@ public class BarcodeScannerActivity extends AppCompatActivity {
     }
 
     private void buildScannerUI() {
-        boolean isTr = Locale.getDefault()
-                .getLanguage().startsWith("tr");
-
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#0B1120"));
 
@@ -145,6 +141,7 @@ public class BarcodeScannerActivity extends AppCompatActivity {
 
         // Donanım hızlandırmalı vizör çerçevesi
         ScannerOverlayView overlay = new ScannerOverlayView(this);
+        overlay.setContentDescription(getString(R.string.scan_barcode_title));
 
         root.addView(
                 overlay,
@@ -161,7 +158,8 @@ public class BarcodeScannerActivity extends AppCompatActivity {
         topBar.setPadding(dp(18), dp(42), dp(18), dp(12));
 
         TextView btnClose = new TextView(this);
-        btnClose.setText("✕");
+        btnClose.setText(getString(R.string.symbol_close));
+        btnClose.setContentDescription(getString(R.string.cancel));
         btnClose.setTextColor(Color.WHITE);
         btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         btnClose.setGravity(Gravity.CENTER);
@@ -176,9 +174,7 @@ public class BarcodeScannerActivity extends AppCompatActivity {
         );
 
         TextView tvTitle = new TextView(this);
-        tvTitle.setText(
-                isTr ? "Ürün Barkodu Okut" : "Scan Product Barcode"
-        );
+        tvTitle.setText(getString(R.string.scan_barcode_title));
         tvTitle.setTextColor(Color.WHITE);
         tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         tvTitle.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -194,7 +190,8 @@ public class BarcodeScannerActivity extends AppCompatActivity {
         );
 
         btnTorch = new TextView(this);
-        btnTorch.setText("⚡");
+        btnTorch.setText(getString(R.string.symbol_torch));
+        btnTorch.setContentDescription(getString(R.string.scan_barcode_title));
         btnTorch.setTextColor(Color.parseColor("#94A3B8"));
         btnTorch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         btnTorch.setGravity(Gravity.CENTER);
@@ -227,15 +224,13 @@ public class BarcodeScannerActivity extends AppCompatActivity {
         );
 
         EditText etManualCode = new EditText(this);
-        etManualCode.setHint(
-                isTr
-                        ? "Barkod numarası (örn. 869...)"
-                        : "Barcode number (e.g. 869...)"
-        );
+        etManualCode.setHint(getString(R.string.barcode_manual_hint));
         etManualCode.setHintTextColor(Color.parseColor("#64748B"));
         etManualCode.setTextColor(Color.WHITE);
         etManualCode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         etManualCode.setInputType(InputType.TYPE_CLASS_NUMBER);
+        etManualCode.setSingleLine(true);
+        etManualCode.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         etManualCode.setPadding(dp(12), dp(10), dp(12), dp(10));
         etManualCode.setBackground(
                 createRoundedBg("#172136", "#2A3954", 12)
@@ -248,7 +243,7 @@ public class BarcodeScannerActivity extends AppCompatActivity {
         bottomCard.addView(etManualCode, etLp);
 
         Button btnFindCode = new Button(this);
-        btnFindCode.setText(isTr ? "Bul" : "Lookup");
+        btnFindCode.setText(getString(R.string.barcode_lookup_btn));
         btnFindCode.setTextColor(Color.WHITE);
         btnFindCode.setAllCaps(false);
         btnFindCode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
@@ -268,9 +263,7 @@ public class BarcodeScannerActivity extends AppCompatActivity {
             } else {
                 Toast.makeText(
                         this,
-                        isTr
-                                ? "Geçerli bir barkod numarası gir."
-                                : "Enter a valid barcode number.",
+                        getString(R.string.barcode_invalid_toast),
                         Toast.LENGTH_SHORT
                 ).show();
             }
@@ -330,10 +323,10 @@ public class BarcodeScannerActivity extends AppCompatActivity {
                 );
 
             } catch (Exception e) {
-                boolean isTr = Locale.getDefault().getLanguage().startsWith("tr");
+                String msg = e.getMessage() != null ? e.getMessage() : "";
                 Toast.makeText(
                         this,
-                        (isTr ? "Kamera başlatılamadı: " : "Failed to start camera: ") + e.getMessage(),
+                        getString(R.string.barcode_camera_error, msg),
                         Toast.LENGTH_LONG
                 ).show();
             }

@@ -247,7 +247,6 @@ public class DietPlanImporter {
             if (decoded4 != null) return decoded4;
             if (decoded2 != null) return decoded2;
         }
-
         if (cleanHex.startsWith("FEFF") && cleanHex.length() > 4) {
             return decodeHexUtf16Be(cleanHex.substring(4));
         }
@@ -259,7 +258,6 @@ public class DietPlanImporter {
         int totalChunks = cleanHex.length() / step;
         int hitChunks = 0;
         StringBuilder sb = new StringBuilder();
-
         for (int i = 0; i < cleanHex.length(); i += step) {
             String chunk = cleanHex.substring(i, i + step);
             String mapped = toUnicodeMap.get(chunk);
@@ -268,7 +266,6 @@ public class DietPlanImporter {
                 hitChunks++;
             }
         }
-
         if (hitChunks > 0 && (hitChunks * 2 >= totalChunks)) {
             return sb.toString();
         }
@@ -418,14 +415,12 @@ public class DietPlanImporter {
         if (context == null || rawText == null || rawText.trim().isEmpty()) {
             return new ArrayList<>();
         }
-
         Locale trLocale = Locale.forLanguageTag("tr-TR");
         String workingText = rawText.toLowerCase(trLocale);
-
-        int plainSectionIdx = workingText.indexOf("düz metin formatı");
+        int plainSectionIdx = workingText.indexOf("d\u00fcz metin format\u0131");
         if (plainSectionIdx != -1) {
             String tail = workingText.substring(plainSectionIdx);
-            int trBreakfast = tail.indexOf("kahvaltı");
+            int trBreakfast = tail.indexOf("kahvalt\u0131");
             int enBreakfast = tail.indexOf("breakfast");
             int firstBreakfast = -1;
             if (trBreakfast != -1 && enBreakfast != -1) {
@@ -439,23 +434,19 @@ public class DietPlanImporter {
                 workingText = tail.substring(firstBreakfast);
             }
         }
-
-        workingText = workingText.replaceAll("[ \\t]+", " ");
-
+        workingText = workingText.replaceAll("[ \t]+", " ");
         String normalized = workingText
-                .replaceAll("(?iu)\\b(ara\\s*öğün|ara\\s*ogun|snack|gece)\\b\\s*:?", "\n###SNACK### ")
-                .replaceAll("(?iu)\\b(kahvaltı|kahvalti|breakfast)\\b\\s*:?", "\n###BREAKFAST### ")
-                .replaceAll("(?iu)\\b(öğle\\s*yemeği|ogle\\s*yemegi|öğlen|öğle|lunch)\\b\\s*:?", "\n###LUNCH### ")
-                .replaceAll("(?iu)\\b(akşam\\s*yemeği|aksam\\s*yemegi|akşam|dinner)\\b\\s*:?", "\n###DINNER### ");
+                .replaceAll("(?iu)(?:^|\\s)(ara\\s*\u00f6\u011f\u00fcn|ara\\s+ogun|snack|gece)\\s*:?", "\n###SNACK### ")
+                .replaceAll("(?iu)(?:^|\\s)(kahvalt\u0131|kahvalti|breakfast)\\s*:?", "\n###BREAKFAST### ")
+                .replaceAll("(?iu)(?:^|\\s)(\u00f6\u011fle\\s+yeme\u011fi|ogle\\s+yemegi|\u00f6\u011flen|\u00f6\u011fle|lunch)\\s*:?", "\n###LUNCH### ")
+                .replaceAll("(?iu)(?:^|\\s)(ak\u015fam\\s+yeme\u011fi|aksam\\s+yemegi|ak\u015fam|dinner)\\s*:?", "\n###DINNER### ");
 
         String currentKey = null;
         Map<String, Set<String>> uniqueItemsPerMeal = new LinkedHashMap<>();
-        String[] lines = normalized.split("[\\r\\n]+");
-
+        String[] lines = normalized.split("[\r\n]+");
         for (String line : lines) {
             String clean = line.trim();
             if (clean.isEmpty()) continue;
-
             if (clean.startsWith("###BREAKFAST###")) {
                 currentKey = "BREAKFAST";
                 clean = clean.replace("###BREAKFAST###", "").trim();
@@ -469,21 +460,18 @@ public class DietPlanImporter {
                 currentKey = "SNACK";
                 clean = clean.replace("###SNACK###", "").trim();
             }
-
             if (currentKey == null || clean.isEmpty()) continue;
 
             clean = clean.replaceAll("\\b\\d{1,2}:\\d{2}\\s*-?\\s*\\d{1,2}:\\d{2}\\b", " ");
-            clean = clean.replaceAll("(?iu)\\b\\d+(?:[.,]\\d+)?\\s*(kcal|g\\s*protein|protein)\\b", " ");
-            clean = clean.replaceAll("(?iu)(jestra günlük beslenme programı|page \\d+ of \\d+|sayfa \\d+|öğün\\s*/\\s*saat|besinler ve porsiyon|makro özeti)", " ");
+            clean = clean.replaceAll("(?iu)\\b\\d+(?:[.,]\\d+)?\\s*(kcal|g\\s+protein|protein)\\b", " ");
+            clean = clean.replaceAll("(?iu)(jestra g\u00fcnl\u00fck beslenme program\u0131|page \\d+ of \\d+|sayfa \\d+|\u00f6\u011f\u00fcn\\s*/\\s*saat|besinler ve porsiyon|makro \u00f6zeti)", " ");
 
             getOrCreateMeal(context, mealMap, currentKey);
             Set<String> seenSet = uniqueItemsPerMeal.computeIfAbsent(currentKey, k -> new LinkedHashSet<>());
-
-            // Sayısal ondalık virgülleri (örn. 1,5 porsiyon) koruyarak yalnızca ayırıcı virgülleri böl
-            for (String seg : clean.split("(?<!\\d),(?!\\d)|[;+•|\\r\\n]+")) {
+            for (String seg : clean.split("(?<!\\d),(?!\\d)|[;+\u2022|\r\n]+")) {
                 String itemText = seg.trim()
                         .replaceAll("^\\d+[\\)\\.\\-]\\s+", "")
-                        .replaceAll("^[:.\\-\\*\\s]+|[:.\\-\\*\\s]+$", "");
+                        .replaceAll("^[:.\\-\\s]+|[:.\\-\\s]+$", "");
                 if (!isValidFoodToken(itemText, trLocale)) continue;
                 seenSet.add(itemText);
             }
@@ -513,7 +501,6 @@ public class DietPlanImporter {
         try {
             List<Future<GlobalFoodRepository.FoodMatch>> futures =
                     BULK_EXECUTOR.invokeAll(tasks, 14, TimeUnit.SECONDS);
-
             for (int i = 0; i < futures.size(); i++) {
                 GlobalFoodRepository.FoodMatch top = null;
                 try {
@@ -524,11 +511,10 @@ public class DietPlanImporter {
                 String rawFoodToken = workItems.get(i)[1];
                 ParsedMeal meal = mealMap.get(mealKey);
                 if (meal == null) continue;
-
                 if (top != null) {
                     meal.totalCalories += top.calculatedCalories;
                     meal.totalProtein = Math.round((meal.totalProtein + top.calculatedProtein) * 10.0) / 10.0;
-                    meal.matchedItems.add(String.format(Locale.US, "%s • %s (%d kcal)",
+                    meal.matchedItems.add(String.format(Locale.US, "%s \u2022 %s (%d kcal)",
                             top.displayName, top.portionSummary, top.calculatedCalories));
                 } else {
                     meal.unmatchedItems.add(rawFoodToken);
@@ -550,14 +536,13 @@ public class DietPlanImporter {
         if (text == null || text.length() < 2 || text.length() > 70) return false;
         if (text.matches("(?iu)^\\d+(?:[.,]\\d+)?\\s*(?:g|gr|gram|kg|ml|lt|l|kcal|adet)?$")) return false;
         String lower = text.toLowerCase(trLocale);
-        return !lower.equals("kahvaltı") && !lower.equals("öğle yemeği")
-                && !lower.equals("öğle") && !lower.equals("ara öğün")
-                && !lower.equals("akşam yemeği") && !lower.equals("akşam");
+        return !lower.equals("kahvalt\u0131") && !lower.equals("\u00f6\u011fle yeme\u011fi")
+                && !lower.equals("\u00f6\u011fle") && !lower.equals("ara \u00f6\u011f\u00fcn")
+                && !lower.equals("ak\u015fam yeme\u011fi") && !lower.equals("ak\u015fam");
     }
 
     private static ParsedMeal getOrCreateMeal(Context context, Map<String, ParsedMeal> map, String key) {
         if (map.containsKey(key)) return map.get(key);
-
         ParsedMeal m;
         switch (key) {
             case "LUNCH":

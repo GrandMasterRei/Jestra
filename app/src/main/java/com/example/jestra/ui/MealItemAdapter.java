@@ -1,6 +1,7 @@
 package com.example.jestra.ui;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,8 +16,11 @@ import com.example.jestra.data.MealItem;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
+/**
+ * Bir öğün planının içindeki besin malzemelerini gramaj ve makro değerleriyle
+ * listeleyen ve silme eylemini yöneten RecyclerView adaptörü.
+ */
 public class MealItemAdapter extends RecyclerView.Adapter<MealItemAdapter.MealItemViewHolder> {
 
     public interface OnMealItemDeleteListener {
@@ -47,23 +51,34 @@ public class MealItemAdapter extends RecyclerView.Adapter<MealItemAdapter.MealIt
     @Override
     public void onBindViewHolder(@NonNull MealItemViewHolder holder, int position) {
         MealItem item = items.get(position);
-        boolean isTr = holder.isTr;
+        Context ctx = holder.itemView.getContext();
 
         String name = item.foodName != null ? item.foodName : "";
-        holder.tvName.setText(holder.itemView.getContext()
-                .getString(R.string.food_item_name_grams_format, name, String.valueOf(item.grams)));
+        holder.tvName.setText(ctx.getString(
+                R.string.food_item_name_grams_format,
+                name,
+                String.valueOf(item.grams)
+        ));
 
         if (item.carbs > 0.05 || item.fat > 0.05) {
-            holder.tvMacros.setText(isTr
-                    ? String.format(Locale.US, "%d kcal • Protein: %.0fg • Karb: %.0fg • Yağ: %.0fg",
-                    item.calories, item.protein, item.carbs, item.fat)
-                    : String.format(Locale.US, "%d kcal • Protein: %.0fg • Carbs: %.0fg • Fat: %.0fg",
-                    item.calories, item.protein, item.carbs, item.fat));
+            holder.tvMacros.setText(ctx.getString(
+                    R.string.log_macros_full_format,
+                    item.calories,
+                    item.protein,
+                    item.carbs,
+                    item.fat
+            ));
         } else {
-            holder.tvMacros.setText(String.format(Locale.US, "%d kcal • Protein: %.1fg",
-                    item.calories, item.protein));
+            holder.tvMacros.setText(ctx.getString(
+                    R.string.log_macros_simple_format,
+                    item.calories,
+                    item.protein
+            ));
         }
-        holder.btnRemove.setOnClickListener(v -> listener.onDeleteItem(item));
+
+        holder.btnRemove.setOnClickListener(v -> {
+            if (listener != null) listener.onDeleteItem(item);
+        });
     }
 
     @Override
@@ -74,15 +89,12 @@ public class MealItemAdapter extends RecyclerView.Adapter<MealItemAdapter.MealIt
     static class MealItemViewHolder extends RecyclerView.ViewHolder {
         TextView tvName, tvMacros;
         Button btnRemove;
-        final boolean isTr;
 
         public MealItemViewHolder(@NonNull View itemView) {
             super(itemView);
             tvName = itemView.findViewById(R.id.tvFoodItemName);
             tvMacros = itemView.findViewById(R.id.tvFoodItemMacros);
             btnRemove = itemView.findViewById(R.id.btnRemoveFoodItem);
-            isTr = itemView.getContext().getResources().getConfiguration()
-                    .getLocales().get(0).getLanguage().startsWith("tr");
         }
     }
 }

@@ -29,6 +29,7 @@ import com.example.jestra.network.GlobalFoodRepository;
 import com.example.jestra.service.NotificationHelper;
 import com.example.jestra.service.SoundHelper;
 import com.example.jestra.util.BentoUiKit;
+import com.example.jestra.util.JestraUtils;
 import com.example.jestra.widget.JestraWidgetProvider;
 
 import java.text.SimpleDateFormat;
@@ -38,6 +39,10 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Günlük kalori, protein ve su ilerlemesini gösteren, sıradaki öğünü takip eden
+ * ve plansız hızlı öğün eklemeye imkân veren ana kontrol paneli ekranı.
+ */
 public class MainActivity extends AppCompatActivity {
 
     private SessionManager sessionManager;
@@ -257,8 +262,6 @@ public class MainActivity extends AppCompatActivity {
     private void showUnplannedEntryDialog() {
         if (isDialogSaving) return;
 
-        final boolean isTr = Locale.getDefault().getLanguage().startsWith("tr");
-
         LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
         EditText etTitle = BentoUiKit.createDialogInput(
@@ -288,7 +291,7 @@ public class MainActivity extends AppCompatActivity {
 
             String rawTitle = etTitle.getText().toString().trim();
             if (rawTitle.isEmpty()) {
-                String errMsg = isTr ? "Lütfen öğün veya besin adı girin." : "Meal or food name is required.";
+                String errMsg = getString(R.string.food_name_required);
                 etTitle.setError(errMsg);
                 etTitle.requestFocus();
                 Toast.makeText(MainActivity.this, errMsg, Toast.LENGTH_SHORT).show();
@@ -299,20 +302,11 @@ public class MainActivity extends AppCompatActivity {
             BentoUiKit.hideKeyboard(this, etProt);
             dialog.dismiss();
 
-            int parsedCal = 0;
-            double parsedProt = 0.0;
-            try {
-                parsedCal = Integer.parseInt(etCal.getText().toString().trim());
-            } catch (Exception ignored) {
-            }
-            try {
-                parsedProt = Double.parseDouble(etProt.getText().toString().trim().replace(',', '.'));
-                if (parsedProt < 0) parsedProt = 0.0;
-                if (parsedProt > 1000) parsedProt = 1000.0;
-            } catch (Exception ignored) {
-            }
+            Integer rawCal = JestraUtils.parseStrictInt(etCal.getText().toString());
+            int parsedCal = (rawCal != null && rawCal > 0) ? Math.min(rawCal, 10000) : 0;
 
-            if (parsedCal > 10000) parsedCal = 10000;
+            Double rawProt = JestraUtils.parseStrictDouble(etProt.getText().toString());
+            double parsedProt = (rawProt != null && rawProt > 0.0) ? Math.min(rawProt, 1000.0) : 0.0;
 
             final String queryTitle = rawTitle;
             final int manualCal = parsedCal;
@@ -320,65 +314,65 @@ public class MainActivity extends AppCompatActivity {
             final Context appContext = getApplicationContext();
 
             GlobalFoodRepository.NETWORK_EXECUTOR.execute(() -> {
-                String finalTitle = queryTitle;
-                int finalCal = manualCal;
-                double finalProt = manualProt;
-                double finalCarbs = 0.0;
-                double finalFat = 0.0;
+                try {
+                    String finalTitle = queryTitle;
+                    int finalCal = manualCal;
+                    double finalProt = manualProt;
+                    double finalCarbs = 0.0;
+                    double finalFat = 0.0;
 
-                if (finalCal <= 0 && !queryTitle.isEmpty()) {
-                    List<GlobalFoodRepository.FoodMatch> matches =
-                            GlobalFoodRepository.searchGlobalFoodsSync(appContext, queryTitle, 1);
-                    if (!matches.isEmpty()) {
-                        GlobalFoodRepository.FoodMatch top = matches.get(0);
-                        finalTitle = top.displayName + " (" + top.portionSummary + ")";
-                        finalCal = top.calculatedCalories;
-                        if (finalProt <= 0.0) finalProt = top.calculatedProtein;
-                        finalCarbs = top.calculatedCarbs;
-                        finalFat = top.calculatedFat;
+                    if (finalCal <= 0 && !queryTitle.isEmpty()) {
+                        List<GlobalFoodRepository.FoodMatch> matches =
+                                GlobalFoodRepository.searchGlobalFoodsSync(appContext, queryTitle, 1);
+                        if (!matches.isEmpty()) {
+                            GlobalFoodRepository.FoodMatch top = matches.get(0);
+                            finalTitle = top.displayName + " (" + top.portionSummary + ")";
+                            finalCal = top.calculatedCalories;
+                            if (finalProt <= 0.0) finalProt = top.calculatedProtein;
+                            finalCarbs = top.calculatedCarbs;
+                            finalFat = top.calculatedFat;
+                        }
                     }
-                }
 
-                if (finalCal <= 0) {
-                    isDialogSaving = false;
-                    runOnUiThread(() -> {
-                        if (!isFinishing() && !isDestroyed()) {
-                            Toast.makeText(this, getString(R.string.calorie_gt_zero), Toast.LENGTH_SHORT).show();
+                    if (finalCal <= 0) {
+                        isDialogSaving = false;
+                        runOnUiThread(() -> {
+                            if (!isFinishing() && !isDestroyed()) {
+                                Toast.makeText(this, getString(R.string.calorie_gt_zero), Toast.LENGTH_SHORT).show();
+                            }
+                        });
+                        return;
+                    }
+
+                    final String commitTitle = finalTitle;
+                    final int commitCal = finalCal;
+                    final double commitProt = finalProt;
+                    final double commitCarbs = finalCarbs;
+                    final double commitFat = finalFat;
+
+                    AppDatabase.databaseWriteExecutor.execute(() -> {
+                        try {
+                            DailyLog log = new DailyLog(
+                                    userId, -1, commitTitle, "MEAL",
+                                    commitCal, commitProt, commitCarbs, commitFat, 0,
+                                    System.currentTimeMillis(), AppDatabase.getTodayDateString()
+                            );
+                            db.appDao().insertLog(log);
+                            SoundHelper.playCategorySound(appContext, "MEAL");
+
+                            String notifBody = (commitCarbs > 0.05 || commitFat > 0.05)
+                                    ? getString(R.string.log_macros_full_format, commitCal, commitProt, commitCarbs, commitFat)
+                                    : getString(R.string.log_macros_simple_format, commitCal, commitProt);
+
+                            NotificationHelper.sendLogNotification(appContext, commitTitle, notifBody);
+                            JestraWidgetProvider.refreshAllWidgets(appContext);
+                        } finally {
+                            isDialogSaving = false;
                         }
                     });
-                    return;
+                } catch (Throwable t) {
+                    isDialogSaving = false;
                 }
-
-                final String commitTitle = finalTitle;
-                final int commitCal = finalCal;
-                final double commitProt = finalProt;
-                final double commitCarbs = finalCarbs;
-                final double commitFat = finalFat;
-
-                AppDatabase.databaseWriteExecutor.execute(() -> {
-                    try {
-                        DailyLog log = new DailyLog(
-                                userId, -1, commitTitle, "MEAL",
-                                commitCal, commitProt, commitCarbs, commitFat, 0,
-                                System.currentTimeMillis(), AppDatabase.getTodayDateString()
-                        );
-                        db.appDao().insertLog(log);
-                        SoundHelper.playCategorySound(appContext, "MEAL");
-
-                        String notifBody = (commitCarbs > 0 || commitFat > 0)
-                                ? (isTr
-                                ? String.format(Locale.US, "%d kcal \u2022 Protein: %dg \u2022 Karb: %dg \u2022 Ya\u011f: %dg",
-                                commitCal, Math.round(commitProt), Math.round(commitCarbs), Math.round(commitFat))
-                                : String.format(Locale.US, "%d kcal \u2022 Protein: %dg \u2022 Carbs: %dg \u2022 Fat: %dg",
-                                commitCal, Math.round(commitProt), Math.round(commitCarbs), Math.round(commitFat)))
-                                : String.format(Locale.US, "%d kcal \u2022 Protein: %.1fg", commitCal, commitProt);
-
-                        NotificationHelper.sendLogNotification(appContext, commitTitle, notifBody);
-                        JestraWidgetProvider.refreshAllWidgets(appContext);
-                    } finally {
-                        isDialogSaving = false;
-                    }
-                });
             });
         }));
 

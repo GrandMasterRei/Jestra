@@ -1,6 +1,7 @@
 package com.example.jestra.ui;
 
 import android.app.AlertDialog;
+import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -16,10 +17,14 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.lifecycle.AndroidViewModel;
+import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -33,12 +38,17 @@ import com.example.jestra.data.SessionManager;
 import com.example.jestra.network.GlobalFoodRepository;
 import com.example.jestra.util.BentoUiKit;
 import com.example.jestra.util.DietPlanImporter;
+import com.example.jestra.util.JestraUtils;
 import com.example.jestra.widget.JestraWidgetProvider;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Günlük öğün şablonlarını düzenleyen, PDF veya metinden otomatik diyet programı
+ * içe aktaran ve tek dokunuşluk su porsiyonunu yapılandıran öğün planlayıcı ekranı.
+ */
 public class TemplatesActivity extends AppCompatActivity {
 
     private AppDatabase db;
@@ -50,11 +60,123 @@ public class TemplatesActivity extends AppCompatActivity {
     private List<DailyLog> cachedTodayLogs = new ArrayList<>();
     private MealPlanAdapter adapter;
     private AlertDialog loadingDialog;
+    private AlertDialog previewDialog;
+    private TemplatesViewModel viewModel;
+
+    public static class TemplatesViewModel extends AndroidViewModel {
+        final MutableLiveData<String> loadingMessage = new MutableLiveData<>(null);
+        final MutableLiveData<List<DietPlanImporter.ParsedMeal>> pendingParsedMeals = new MutableLiveData<>(null);
+        final MutableLiveData<Boolean> importEmptyError = new MutableLiveData<>(false);
+        final MutableLiveData<Integer> importedCountEvent = new MutableLiveData<>(null);
+
+        public TemplatesViewModel(@NonNull Application application) {
+            super(application);
+        }
+
+        void importFromUri(Uri uri, String message) {
+            loadingMessage.setValue(message);
+            GlobalFoodRepository.NETWORK_EXECUTOR.execute(() -> {
+                try {
+                    Context appCtx = getApplication();
+                    String text = DietPlanImporter.extractTextFromUri(appCtx, uri);
+                    List<DietPlanImporter.ParsedMeal> parsed =
+                            DietPlanImporter.parseDietText(appCtx, text);
+                    loadingMessage.postValue(null);
+                    if (parsed == null || parsed.isEmpty()) {
+                        importEmptyError.postValue(true);
+                    } else {
+                        pendingParsedMeals.postValue(parsed);
+                    }
+                } catch (Throwable t) {
+                    loadingMessage.postValue(null);
+                    importEmptyError.postValue(true);
+                }
+            });
+        }
+
+        void importFromText(String input, String message) {
+            loadingMessage.setValue(message);
+            GlobalFoodRepository.NETWORK_EXECUTOR.execute(() -> {
+                try {
+                    Context appCtx = getApplication();
+                    List<DietPlanImporter.ParsedMeal> parsed =
+                            DietPlanImporter.parseDietText(appCtx, input);
+                    loadingMessage.postValue(null);
+                    if (parsed == null || parsed.isEmpty()) {
+                        importEmptyError.postValue(true);
+                    } else {
+                        pendingParsedMeals.postValue(parsed);
+                    }
+                } catch (Throwable t) {
+                    loadingMessage.postValue(null);
+                    importEmptyError.postValue(true);
+                }
+            });
+        }
+
+        void applyImportedMeals(int userId, List<DietPlanImporter.ParsedMeal> parsedMeals) {
+            final Context appCtx = getApplication();
+            final AppDatabase db = AppDatabase.getDatabase(appCtx);
+            AppDatabase.databaseWriteExecutor.execute(() -> {
+                db.runInTransaction(() -> {
+                    List<MealPlan> existing = db.appDao().getMealPlansSync(userId);
+                    for (MealPlan old : existing) {
+                        db.appDao().deleteMealItemsByPlanId(old.id);
+                        db.appDao().deleteMealPlan(old);
+                    }
+                    for (DietPlanImporter.ParsedMeal pm : parsedMeals) {
+                        MealPlan newPlan = new MealPlan(
+                                userId,
+                                pm.mealName,
+                                "TICK",
+                                pm.startHour,
+                                pm.endHour,
+                                pm.sortOrder
+                        );
+                        newPlan.totalCalories = pm.totalCalories;
+                        newPlan.totalProtein = pm.totalProtein;
+                        long newPlanId = db.appDao().insertMealPlan(newPlan);
+                        int itemCount = Math.max(1, pm.matchedItems.size());
+                        double fallbackProtPerItem =
+                                Math.round((pm.totalProtein / itemCount) * 10.0) / 10.0;
+                        for (String rawLine : pm.matchedItems) {
+                            int kcal = 0;
+                            int openP = rawLine.lastIndexOf('(');
+                            int kcalIdx = rawLine.lastIndexOf(" kcal");
+                            if (openP != -1 && kcalIdx > openP) {
+                                Integer parsedKcal = JestraUtils.parseStrictInt(
+                                        rawLine.substring(openP + 1, kcalIdx));
+                                if (parsedKcal != null && parsedKcal > 0) {
+                                    kcal = parsedKcal;
+                                }
+                            }
+                            String cleanName = rawLine.contains("(")
+                                    ? rawLine.substring(0, rawLine.lastIndexOf('(')).trim()
+                                    : rawLine;
+                            db.appDao().insertMealItem(new MealItem(
+                                    (int) newPlanId,
+                                    cleanName,
+                                    100,
+                                    kcal,
+                                    fallbackProtPerItem,
+                                    0.0,
+                                    0.0
+                            ));
+                        }
+                    }
+                });
+                AppDatabase.autoSkipExpiredMealsSync(appCtx, db.appDao(), userId);
+                JestraWidgetProvider.refreshAllWidgets(appCtx);
+                importedCountEvent.postValue(parsedMeals.size());
+            });
+        }
+    }
 
     private final ActivityResultLauncher<String[]> pickDietFileLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::handleSelectedDietUri);
 
     private void showLoading(String message) {
+        if (isFinishing() || isDestroyed()) return;
         dismissLoading();
         loadingDialog = BentoUiKit.darkDialogBuilder(this)
                 .setMessage(message)
@@ -77,6 +199,15 @@ public class TemplatesActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         dismissLoading();
+        if (previewDialog != null) {
+            if (previewDialog.isShowing()) {
+                try {
+                    previewDialog.dismiss();
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+            previewDialog = null;
+        }
         super.onDestroy();
     }
 
@@ -88,6 +219,14 @@ public class TemplatesActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        SessionManager sessionManager = new SessionManager(this);
+        userId = sessionManager.getUserId();
+        if (userId == -1) {
+            finish();
+            return;
+        }
+
         setContentView(R.layout.activity_templates);
 
         View root = findViewById(android.R.id.content);
@@ -98,16 +237,47 @@ public class TemplatesActivity extends AppCompatActivity {
             return insets;
         });
 
-        SessionManager sessionManager = new SessionManager(this);
-        userId = sessionManager.getUserId();
         db = AppDatabase.getDatabase(this);
+        viewModel = new ViewModelProvider(this).get(TemplatesViewModel.class);
+
+        viewModel.loadingMessage.observe(this, msg -> {
+            if (msg != null) {
+                showLoading(msg);
+            } else {
+                dismissLoading();
+            }
+        });
+        viewModel.pendingParsedMeals.observe(this, parsed -> {
+            if (parsed != null && !parsed.isEmpty()) {
+                showParsedMealsPreview(parsed);
+            }
+        });
+        viewModel.importEmptyError.observe(this, empty -> {
+            if (Boolean.TRUE.equals(empty)) {
+                viewModel.importEmptyError.setValue(false);
+                Toast.makeText(
+                        this,
+                        getString(R.string.no_foods_found_toast),
+                        Toast.LENGTH_LONG
+                ).show();
+            }
+        });
+        viewModel.importedCountEvent.observe(this, count -> {
+            if (count != null) {
+                viewModel.importedCountEvent.setValue(null);
+                Toast.makeText(
+                        this,
+                        getString(R.string.meals_imported_toast, count),
+                        Toast.LENGTH_SHORT
+                ).show();
+            }
+        });
 
         tvWaterAmount = findViewById(R.id.tvWaterAmount);
         Button btnResetPlan = findViewById(R.id.btnResetPlan);
-        boolean isTr = Locale.getDefault().getLanguage().startsWith("tr");
 
         if (btnResetPlan != null) {
-            btnResetPlan.setText(isTr ? "S\u0131f\u0131rla" : "Reset");
+            btnResetPlan.setText(getString(R.string.reset_btn));
             btnResetPlan.setOnClickListener(v -> showResetPlanDialog());
         }
 
@@ -385,23 +555,9 @@ public class TemplatesActivity extends AppCompatActivity {
         if (uri == null) return;
 
         boolean isTr = Locale.getDefault().getLanguage().startsWith("tr");
-
-        showLoading(isTr
+        viewModel.importFromUri(uri, isTr
                 ? "PDF / dosya \u00e7\u00f6z\u00fcmleniyor..."
                 : "Analyzing PDF / file...");
-
-        GlobalFoodRepository.NETWORK_EXECUTOR.execute(() -> {
-            String text = DietPlanImporter.extractTextFromUri(this, uri);
-            List<DietPlanImporter.ParsedMeal> parsed =
-                    DietPlanImporter.parseDietText(this, text);
-
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-
-                dismissLoading();
-                showParsedMealsPreview(parsed);
-            });
-        });
     }
 
     private void showPasteDietDialog() {
@@ -422,46 +578,35 @@ public class TemplatesActivity extends AppCompatActivity {
                 .setPositiveButton(getString(R.string.analyze_btn), (d, w) -> {
                     BentoUiKit.hideKeyboard(this, etDiet);
                     final String input = etDiet.getText().toString();
-
-                    showLoading(isTr
+                    viewModel.importFromText(input, isTr
                             ? "\u00d6\u011f\u00fcnler ve kaloriler hesaplan\u0131yor..."
                             : "Analyzing meals and calories...");
-
-                    GlobalFoodRepository.NETWORK_EXECUTOR.execute(() -> {
-                        List<DietPlanImporter.ParsedMeal> parsed =
-                                DietPlanImporter.parseDietText(this, input);
-
-                        runOnUiThread(() -> {
-                            if (isFinishing() || isDestroyed()) return;
-
-                            dismissLoading();
-                            showParsedMealsPreview(parsed);
-                        });
-                    });
                 })
                 .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etDiet))
                 .show();
     }
 
     private void showParsedMealsPreview(List<DietPlanImporter.ParsedMeal> parsedMeals) {
-        if (parsedMeals == null || parsedMeals.isEmpty()) {
-            Toast.makeText(
-                    this,
-                    getString(R.string.no_foods_found_toast),
-                    Toast.LENGTH_LONG
-            ).show();
+        if (isFinishing() || isDestroyed() || parsedMeals == null || parsedMeals.isEmpty()) {
+            return;
+        }
+        if (previewDialog != null && previewDialog.isShowing()) {
             return;
         }
 
         StringBuilder preview = new StringBuilder();
 
         for (DietPlanImporter.ParsedMeal pm : parsedMeals) {
-            preview.append(String.format(
-                    Locale.US,
-                    "\u2022 %s (%d kcal \u2022 %dg Protein)\n",
-                    pm.mealName,
+            String macroSummary = getString(
+                    R.string.meal_macro_badge_format,
                     pm.totalCalories,
                     Math.round(pm.totalProtein)
+            );
+            preview.append(String.format(
+                    Locale.US,
+                    "\u2022 %s (%s)\n",
+                    pm.mealName,
+                    macroSummary
             ));
 
             for (String item : pm.matchedItems) {
@@ -471,94 +616,20 @@ public class TemplatesActivity extends AppCompatActivity {
             preview.append("\n");
         }
 
-        BentoUiKit.darkDialogBuilder(this)
+        previewDialog = BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.detected_plan_title))
                 .setMessage(preview.toString().trim())
                 .setPositiveButton(
                         getString(R.string.apply_plan_btn),
-                        (d, w) -> applyImportedMeals(parsedMeals)
-                )
-                .setNegativeButton(getString(R.string.cancel), null)
-                .show();
-    }
-
-    private void applyImportedMeals(List<DietPlanImporter.ParsedMeal> parsedMeals) {
-        final Context appCtx = getApplicationContext();
-
-        AppDatabase.databaseWriteExecutor.execute(() -> {
-            db.runInTransaction(() -> {
-                List<MealPlan> existing = db.appDao().getMealPlansSync(userId);
-
-                for (MealPlan old : existing) {
-                    db.appDao().deleteMealItemsByPlanId(old.id);
-                    db.appDao().deleteMealPlan(old);
-                }
-
-                for (DietPlanImporter.ParsedMeal pm : parsedMeals) {
-                    MealPlan newPlan = new MealPlan(
-                            userId,
-                            pm.mealName,
-                            "TICK",
-                            pm.startHour,
-                            pm.endHour,
-                            pm.sortOrder
-                    );
-
-                    newPlan.totalCalories = pm.totalCalories;
-                    newPlan.totalProtein = pm.totalProtein;
-
-                    long newPlanId = db.appDao().insertMealPlan(newPlan);
-
-                    int itemCount = Math.max(1, pm.matchedItems.size());
-
-                    double fallbackProtPerItem =
-                            Math.round((pm.totalProtein / itemCount) * 10.0) / 10.0;
-
-                    for (String rawLine : pm.matchedItems) {
-                        int kcal = 0;
-
-                        try {
-                            int openP = rawLine.lastIndexOf('(');
-                            int kcalIdx = rawLine.lastIndexOf(" kcal");
-
-                            if (openP != -1 && kcalIdx > openP) {
-                                kcal = Integer.parseInt(
-                                        rawLine.substring(openP + 1, kcalIdx).trim()
-                                );
-                            }
-                        } catch (Exception ignored) {
+                        (d, w) -> {
+                            viewModel.pendingParsedMeals.setValue(null);
+                            viewModel.applyImportedMeals(userId, parsedMeals);
                         }
-
-                        String cleanName = rawLine.contains("(")
-                                ? rawLine.substring(0, rawLine.lastIndexOf('(')).trim()
-                                : rawLine;
-
-                        db.appDao().insertMealItem(new MealItem(
-                                (int) newPlanId,
-                                cleanName,
-                                100,
-                                kcal,
-                                fallbackProtPerItem,
-                                0.0,
-                                0.0
-                        ));
-                    }
-                }
-            });
-
-            AppDatabase.autoSkipExpiredMealsSync(appCtx, db.appDao(), userId);
-            JestraWidgetProvider.refreshAllWidgets(appCtx);
-
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-
-                Toast.makeText(
-                        this,
-                        getString(R.string.meals_imported_toast, parsedMeals.size()),
-                        Toast.LENGTH_SHORT
-                ).show();
-            });
-        });
+                )
+                .setNegativeButton(getString(R.string.cancel), (d, w) ->
+                        viewModel.pendingParsedMeals.setValue(null))
+                .setOnCancelListener(d -> viewModel.pendingParsedMeals.setValue(null))
+                .show();
     }
 
     private void showWaterEditDialog() {
@@ -579,15 +650,9 @@ public class TemplatesActivity extends AppCompatActivity {
                 .setView(layout)
                 .setPositiveButton(getString(R.string.save), (d, w) -> {
                     BentoUiKit.hideKeyboard(this, etMl);
-                    int ml = 200;
-
-                    try {
-                        ml = Integer.parseInt(etMl.getText().toString().trim());
-                    } catch (Exception ignored) {
-                    }
-
-                    if (ml > 0 && ml <= 5000) {
-                        waterTrigger.waterMl = ml;
+                    Integer parsedMl = JestraUtils.parseStrictInt(etMl.getText().toString());
+                    if (parsedMl != null && parsedMl > 0 && parsedMl <= 5000) {
+                        waterTrigger.waterMl = parsedMl;
 
                         AppDatabase.databaseWriteExecutor.execute(() -> {
                             db.appDao().updateQuickTrigger(waterTrigger);
@@ -631,24 +696,18 @@ public class TemplatesActivity extends AppCompatActivity {
                         return;
                     }
 
-                    int sH = 15, eH = 18;
-
                     String sStr = etStart.getText().toString().trim();
                     String eStr = etEnd.getText().toString().trim();
 
-                    try {
-                        if (!sStr.isEmpty()) sH = Integer.parseInt(sStr);
-                    } catch (Exception ignored) {
-                    }
-
-                    try {
-                        if (!eStr.isEmpty()) eH = Integer.parseInt(eStr);
-                    } catch (Exception ignored) {
-                    }
+                    Integer parsedStart = sStr.isEmpty() ? 15 : JestraUtils.parseStrictInt(sStr);
+                    Integer parsedEnd = eStr.isEmpty() ? 18 : JestraUtils.parseStrictInt(eStr);
 
                     boolean isTr = Locale.getDefault().getLanguage().startsWith("tr");
 
-                    if (sH < 0 || sH > 23 || eH < 0 || eH > 23 || sH >= eH) {
+                    if (parsedStart == null || parsedEnd == null
+                            || parsedStart < 0 || parsedStart > 23
+                            || parsedEnd < 0 || parsedEnd > 23
+                            || parsedStart >= parsedEnd) {
                         Toast.makeText(
                                 this,
                                 isTr
@@ -663,8 +722,8 @@ public class TemplatesActivity extends AppCompatActivity {
                             userId,
                             name,
                             "TICK",
-                            sH,
-                            eH,
+                            parsedStart,
+                            parsedEnd,
                             99
                     );
 

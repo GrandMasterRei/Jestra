@@ -1,7 +1,10 @@
 package com.example.jestra.ui;
 
+import android.Manifest;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
@@ -11,8 +14,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.os.LocaleListCompat;
@@ -23,13 +29,19 @@ import com.example.jestra.R;
 import com.example.jestra.data.AppDatabase;
 import com.example.jestra.data.SessionManager;
 import com.example.jestra.data.User;
+import com.example.jestra.service.ReminderReceiver;
 import com.example.jestra.service.SoundHelper;
 import com.example.jestra.util.BentoUiKit;
+import com.example.jestra.util.JestraUtils;
 import com.example.jestra.util.NutritionCalculator;
 import com.example.jestra.widget.JestraWidgetProvider;
 
 import java.util.Locale;
 
+/**
+ * Kullanıcının vücut ölçülerini, günlük kalori/protein/su hedeflerini,
+ * bildirim hatırlatıcısını, ses efektlerini ve uygulama dilini yönettiği ayarlar ekranı.
+ */
 public class SettingsActivity extends AppCompatActivity {
 
     private AppDatabase db;
@@ -39,6 +51,19 @@ public class SettingsActivity extends AppCompatActivity {
     private TextView tvBodyWeightSummary, tvBodyExtraSummary;
     private TextView tvGoalCalorie, tvGoalProtein, tvGoalWater, tvCurrentLanguage;
     private Button btnToggleSound;
+    private SwitchCompat switchDailyReminder;
+    private boolean isUpdatingReminderSwitch;
+
+    private final ActivityResultLauncher<String> notificationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
+                if (isGranted) {
+                    enableDailyReminder();
+                } else {
+                    setReminderSwitchChecked(false);
+                    ReminderReceiver.setReminderEnabled(this, false);
+                    Toast.makeText(this, R.string.notification_permission_denied_toast, Toast.LENGTH_SHORT).show();
+                }
+            });
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -48,6 +73,14 @@ public class SettingsActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        SessionManager session = new SessionManager(this);
+        userId = session.getUserId();
+        if (userId == -1) {
+            finish();
+            return;
+        }
+
         setContentView(R.layout.activity_settings);
 
         View root = findViewById(android.R.id.content);
@@ -58,8 +91,6 @@ public class SettingsActivity extends AppCompatActivity {
             return insets;
         });
 
-        SessionManager session = new SessionManager(this);
-        userId = session.getUserId();
         db = AppDatabase.getDatabase(this);
 
         tvBodyWeightSummary = findViewById(R.id.tvBodyWeightSummary);
@@ -69,10 +100,12 @@ public class SettingsActivity extends AppCompatActivity {
         tvGoalWater = findViewById(R.id.tvGoalWater);
         tvCurrentLanguage = findViewById(R.id.tvCurrentLanguage);
         btnToggleSound = findViewById(R.id.btnSettingsToggleSound);
+        switchDailyReminder = findViewById(R.id.switchDailyReminder);
 
         loadUserGoals();
         updateSoundUI();
         updateLanguageUI();
+        setupDailyReminderSwitch();
 
         findViewById(R.id.btnEditBodyMetrics).setOnClickListener(v -> showEditBodyMetricsDialog());
         findViewById(R.id.btnEditGoals).setOnClickListener(v -> showEditGoalsDialog());
@@ -87,6 +120,50 @@ public class SettingsActivity extends AppCompatActivity {
         });
 
         findViewById(R.id.btnSettingsLanguage).setOnClickListener(v -> showLanguageDialog());
+    }
+
+    private void setupDailyReminderSwitch() {
+        boolean enabled = ReminderReceiver.isReminderEnabled(this) && hasNotificationPermission();
+        setReminderSwitchChecked(enabled);
+
+        switchDailyReminder.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (isUpdatingReminderSwitch) {
+                return;
+            }
+            if (isChecked) {
+                if (!hasNotificationPermission() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    setReminderSwitchChecked(false);
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+                } else {
+                    enableDailyReminder();
+                }
+            } else {
+                ReminderReceiver.setReminderEnabled(this, false);
+                ReminderReceiver.cancelReminder(this);
+                Toast.makeText(this, R.string.reminder_disabled_toast, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void enableDailyReminder() {
+        setReminderSwitchChecked(true);
+        ReminderReceiver.setReminderEnabled(this, true);
+        ReminderReceiver.scheduleReminder(this);
+        Toast.makeText(this, R.string.reminder_enabled_toast, Toast.LENGTH_SHORT).show();
+    }
+
+    private void setReminderSwitchChecked(boolean checked) {
+        isUpdatingReminderSwitch = true;
+        switchDailyReminder.setChecked(checked);
+        isUpdatingReminderSwitch = false;
+    }
+
+    private boolean hasNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    == PackageManager.PERMISSION_GRANTED;
+        }
+        return true;
     }
 
     private void loadUserGoals() {
@@ -158,18 +235,32 @@ public class SettingsActivity extends AppCompatActivity {
                 .setView(layout)
                 .setPositiveButton(getString(R.string.settings_recalc_save_btn), (d, w) -> {
                     BentoUiKit.hideKeyboard(this, etWaist);
-                    float weight = parseFloatOr(etWeight.getText().toString(), 70f);
-                    float targetW = parseFloatOr(etTargetWeight.getText().toString(), weight);
-                    float fat = parseFloatOr(etFat.getText().toString(), 0f);
-                    float waist = parseFloatOr(etWaist.getText().toString(), 0f);
 
-                    if (weight < 30f || weight > 300f || targetW < 30f || targetW > 300f) {
+                    String rawWeight = etWeight.getText().toString().trim();
+                    Float parsedWeight = rawWeight.isEmpty() ? 70f : JestraUtils.parseStrictFloat(rawWeight);
+
+                    String rawTarget = etTargetWeight.getText().toString().trim();
+                    Float parsedTarget = rawTarget.isEmpty()
+                            ? (parsedWeight != null ? parsedWeight : 70f)
+                            : JestraUtils.parseStrictFloat(rawTarget);
+
+                    if (parsedWeight == null || parsedTarget == null
+                            || parsedWeight < 30f || parsedWeight > 300f
+                            || parsedTarget < 30f || parsedTarget > 300f) {
                         Toast.makeText(this, getString(R.string.invalid_weight_error), Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    if (fat < 0f || fat > 70f) fat = 0f;
-                    if (waist < 0f || waist > 250f) waist = 0f;
 
+                    String rawFat = etFat.getText().toString().trim();
+                    Float parsedFat = rawFat.isEmpty() ? 0f : JestraUtils.parseStrictFloat(rawFat);
+                    float fat = (parsedFat != null && parsedFat >= 0f && parsedFat <= 70f) ? parsedFat : 0f;
+
+                    String rawWaist = etWaist.getText().toString().trim();
+                    Float parsedWaist = rawWaist.isEmpty() ? 0f : JestraUtils.parseStrictFloat(rawWaist);
+                    float waist = (parsedWaist != null && parsedWaist >= 0f && parsedWaist <= 250f) ? parsedWaist : 0f;
+
+                    float weight = parsedWeight;
+                    float targetW = parsedTarget;
                     int height = userSnapshot.heightCm > 0 ? userSnapshot.heightCm : 175;
                     int age = userSnapshot.age > 0 ? userSnapshot.age : 25;
                     String gender = userSnapshot.gender != null ? userSnapshot.gender : "MALE";
@@ -229,18 +320,21 @@ public class SettingsActivity extends AppCompatActivity {
                 .setView(layout)
                 .setPositiveButton(getString(R.string.save), (d, w) -> {
                     BentoUiKit.hideKeyboard(this, etWater);
-                    int cal = userSnapshot.dailyCalorieGoal;
-                    int prot = userSnapshot.dailyProteinGoal;
-                    int water = userSnapshot.dailyWaterGoalMl;
 
-                    try { cal = Integer.parseInt(etCal.getText().toString().trim()); } catch (Exception ignored) {}
-                    try { prot = Integer.parseInt(etProt.getText().toString().trim()); } catch (Exception ignored) {}
-                    try { water = Integer.parseInt(etWater.getText().toString().trim()); } catch (Exception ignored) {}
+                    Integer parsedCal = JestraUtils.parseStrictInt(etCal.getText().toString());
+                    Integer parsedProt = JestraUtils.parseStrictInt(etProt.getText().toString());
+                    Integer parsedWater = JestraUtils.parseStrictInt(etWater.getText().toString());
 
-                    if (cal <= 0 || cal > 15000 || prot <= 0 || prot > 1000 || water <= 0 || water > 15000) {
+                    if (parsedCal == null || parsedCal <= 0 || parsedCal > 15000
+                            || parsedProt == null || parsedProt <= 0 || parsedProt > 1000
+                            || parsedWater == null || parsedWater <= 0 || parsedWater > 15000) {
                         Toast.makeText(this, getString(R.string.values_gt_zero_toast), Toast.LENGTH_SHORT).show();
                         return;
                     }
+
+                    int cal = parsedCal;
+                    int prot = parsedProt;
+                    int water = parsedWater;
 
                     float weight = userSnapshot.weightKg > 0 ? userSnapshot.weightKg : 70f;
                     float targetW = userSnapshot.targetWeightKg > 0 ? userSnapshot.targetWeightKg : weight;
@@ -328,14 +422,5 @@ public class SettingsActivity extends AppCompatActivity {
                     recreate();
                 })
                 .show();
-    }
-
-    private float parseFloatOr(String s, float fallback) {
-        try {
-            String t = s.trim().replace(",", ".");
-            return t.isEmpty() ? fallback : Float.parseFloat(t);
-        } catch (Exception e) {
-            return fallback;
-        }
     }
 }
