@@ -8,7 +8,6 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
-import android.text.InputFilter;
 import android.text.InputType;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -29,6 +28,7 @@ import com.example.jestra.data.User;
 import com.example.jestra.network.GlobalFoodRepository;
 import com.example.jestra.service.NotificationHelper;
 import com.example.jestra.service.SoundHelper;
+import com.example.jestra.util.BentoUiKit;
 import com.example.jestra.widget.JestraWidgetProvider;
 
 import java.text.SimpleDateFormat;
@@ -259,34 +259,28 @@ public class MainActivity extends AppCompatActivity {
 
         final boolean isTr = Locale.getDefault().getLanguage().startsWith("tr");
 
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(48, 24, 48, 12);
+        LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
-        EditText etTitle = new EditText(this);
-        etTitle.setHint(getString(R.string.meal_name_hint));
-        etTitle.setMaxLines(1);
-        etTitle.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
-        etTitle.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        EditText etTitle = BentoUiKit.createDialogInput(
+                this, getString(R.string.meal_name_hint),
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 80, false);
         layout.addView(etTitle);
 
-        EditText etCal = new EditText(this);
-        etCal.setHint(getString(R.string.optional_calories_hint));
-        etCal.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etCal.setFilters(new InputFilter[]{new InputFilter.LengthFilter(5)});
+        EditText etCal = BentoUiKit.createDialogInput(
+                this, getString(R.string.optional_calories_hint),
+                InputType.TYPE_CLASS_NUMBER, 5, true);
         layout.addView(etCal);
 
-        EditText etProt = new EditText(this);
-        etProt.setHint(getString(R.string.protein_hint));
-        etProt.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etProt.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
+        EditText etProt = BentoUiKit.createDialogInput(
+                this, getString(R.string.protein_hint),
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 6, true);
         layout.addView(etProt);
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.unplanned_meal_title))
                 .setView(layout)
                 .setPositiveButton(getString(R.string.save), null)
-                .setNegativeButton(getString(R.string.cancel), null)
+                .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etProt))
                 .create();
 
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
@@ -302,6 +296,7 @@ public class MainActivity extends AppCompatActivity {
             }
 
             isDialogSaving = true;
+            BentoUiKit.hideKeyboard(this, etProt);
             dialog.dismiss();
 
             int parsedCal = 0;

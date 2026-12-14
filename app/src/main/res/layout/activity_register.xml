@@ -3,8 +3,9 @@
     android:id="@+id/svRegister"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:clipToPadding="false"
     android:fillViewport="true"
-    android:fitsSystemWindows="true">
+    android:isScrollContainer="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -50,31 +51,61 @@
             android:orientation="vertical"
             android:padding="16dp">
 
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:text="@string/full_name_hint"
+                android:textColor="@color/jestra_text_secondary"
+                android:textSize="12sp" />
+
             <EditText
                 android:id="@+id/etRegName"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:layout_marginBottom="10dp"
+                android:layout_marginBottom="12dp"
                 android:autofillHints="name"
                 android:background="@drawable/bg_input_field"
                 android:hint="@string/full_name_hint"
-                android:inputType="textPersonName"
+                android:imeOptions="actionNext"
+                android:inputType="textPersonName|textCapWords"
+                android:maxLines="1"
                 android:paddingHorizontal="14dp"
                 android:textColor="@color/jestra_text_primary"
+                android:textColorHint="@color/jestra_text_secondary"
                 android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:text="@string/email_label"
+                android:textColor="@color/jestra_text_secondary"
+                android:textSize="12sp" />
 
             <EditText
                 android:id="@+id/etRegEmail"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:layout_marginBottom="10dp"
+                android:layout_marginBottom="12dp"
                 android:autofillHints="emailAddress"
                 android:background="@drawable/bg_input_field"
                 android:hint="@string/email_hint"
+                android:imeOptions="actionNext"
                 android:inputType="textEmailAddress"
+                android:maxLines="1"
                 android:paddingHorizontal="14dp"
                 android:textColor="@color/jestra_text_primary"
+                android:textColorHint="@color/jestra_text_secondary"
                 android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:text="@string/password_label"
+                android:textColor="@color/jestra_text_secondary"
+                android:textSize="12sp" />
 
             <EditText
                 android:id="@+id/etRegPassword"
@@ -83,9 +114,12 @@
                 android:autofillHints="newPassword"
                 android:background="@drawable/bg_input_field"
                 android:hint="@string/password_min_hint"
+                android:imeOptions="actionNext"
                 android:inputType="textPassword"
+                android:maxLines="1"
                 android:paddingHorizontal="14dp"
                 android:textColor="@color/jestra_text_primary"
+                android:textColorHint="@color/jestra_text_secondary"
                 android:textSize="14sp" />
         </LinearLayout>
 
@@ -121,7 +155,8 @@
                 android:layout_height="48dp"
                 android:layout_marginBottom="12dp"
                 android:background="@drawable/bg_input_field"
-                android:paddingHorizontal="10dp" />
+                android:popupBackground="@color/jestra_card_white"
+                android:spinnerMode="dropdown" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -150,7 +185,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:background="@drawable/bg_input_field"
-                        android:paddingHorizontal="10dp" />
+                        android:popupBackground="@color/jestra_card_white"
+                        android:spinnerMode="dropdown" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -174,10 +210,13 @@
                         android:layout_height="48dp"
                         android:background="@drawable/bg_input_field"
                         android:hint="@string/age_label"
+                        android:imeOptions="actionNext"
                         android:importantForAutofill="no"
                         android:inputType="number"
+                        android:maxLines="1"
                         android:paddingHorizontal="14dp"
                         android:textColor="@color/jestra_text_primary"
+                        android:textColorHint="@color/jestra_text_secondary"
                         android:textSize="14sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -196,10 +235,13 @@
                     android:layout_weight="1"
                     android:background="@drawable/bg_input_field"
                     android:hint="@string/height_cm_hint"
+                    android:imeOptions="actionNext"
                     android:importantForAutofill="no"
                     android:inputType="numberDecimal"
+                    android:maxLines="1"
                     android:paddingHorizontal="12dp"
                     android:textColor="@color/jestra_text_primary"
+                    android:textColorHint="@color/jestra_text_secondary"
                     android:textSize="13sp" />
 
                 <EditText
@@ -210,10 +252,13 @@
                     android:layout_weight="1"
                     android:background="@drawable/bg_input_field"
                     android:hint="@string/weight_kg_hint"
+                    android:imeOptions="actionNext"
                     android:importantForAutofill="no"
                     android:inputType="numberDecimal"
+                    android:maxLines="1"
                     android:paddingHorizontal="12dp"
                     android:textColor="@color/jestra_text_primary"
+                    android:textColorHint="@color/jestra_text_secondary"
                     android:textSize="13sp" />
 
                 <EditText
@@ -224,10 +269,13 @@
                     android:layout_weight="1"
                     android:background="@drawable/bg_input_field"
                     android:hint="@string/target_kg_hint"
+                    android:imeOptions="actionDone"
                     android:importantForAutofill="no"
                     android:inputType="numberDecimal"
+                    android:maxLines="1"
                     android:paddingHorizontal="12dp"
                     android:textColor="@color/jestra_text_primary"
+                    android:textColorHint="@color/jestra_text_secondary"
                     android:textSize="13sp" />
             </LinearLayout>
 
@@ -258,7 +306,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:background="@drawable/bg_input_field"
-                        android:paddingHorizontal="8dp" />
+                        android:popupBackground="@color/jestra_card_white"
+                        android:spinnerMode="dropdown" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -281,7 +330,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:background="@drawable/bg_input_field"
-                        android:paddingHorizontal="8dp" />
+                        android:popupBackground="@color/jestra_card_white"
+                        android:spinnerMode="dropdown" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -289,11 +339,11 @@
                 android:id="@+id/btnCalculatePlan"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:backgroundTint="@color/jestra_carbon"
+                android:backgroundTint="@color/jestra_cyan_soft"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="@string/calculate_plan_btn"
-                android:textColor="#FFFFFF"
+                android:textColor="@color/jestra_cyan"
                 android:textSize="13sp" />
         </LinearLayout>
 
@@ -319,49 +369,107 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:baselineAligned="false"
                 android:orientation="horizontal">
 
-                <EditText
-                    android:id="@+id/etRegCalorieGoal"
+                <LinearLayout
                     android:layout_width="0dp"
-                    android:layout_height="48dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginEnd="4dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_input_field"
-                    android:hint="@string/unit_kcal"
-                    android:importantForAutofill="no"
-                    android:inputType="number"
-                    android:paddingHorizontal="12dp"
-                    android:textColor="@color/jestra_text_primary"
-                    android:textSize="14sp" />
+                    android:orientation="vertical">
 
-                <EditText
-                    android:id="@+id/etRegProteinGoal"
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="4dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/calorie_target_label"
+                        android:textColor="@color/jestra_text_secondary"
+                        android:textSize="11sp" />
+
+                    <EditText
+                        android:id="@+id/etRegCalorieGoal"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/bg_input_field"
+                        android:hint="@string/unit_kcal"
+                        android:imeOptions="actionNext"
+                        android:importantForAutofill="no"
+                        android:inputType="number"
+                        android:maxLines="1"
+                        android:paddingHorizontal="12dp"
+                        android:textColor="@color/jestra_text_primary"
+                        android:textColorHint="@color/jestra_text_secondary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="0dp"
-                    android:layout_height="48dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginHorizontal="4dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_input_field"
-                    android:hint="@string/protein_hint"
-                    android:importantForAutofill="no"
-                    android:inputType="number"
-                    android:paddingHorizontal="12dp"
-                    android:textColor="@color/jestra_text_primary"
-                    android:textSize="14sp" />
+                    android:orientation="vertical">
 
-                <EditText
-                    android:id="@+id/etRegWaterGoal"
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="4dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/protein_target_label"
+                        android:textColor="@color/jestra_text_secondary"
+                        android:textSize="11sp" />
+
+                    <EditText
+                        android:id="@+id/etRegProteinGoal"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/bg_input_field"
+                        android:hint="@string/protein_hint"
+                        android:imeOptions="actionNext"
+                        android:importantForAutofill="no"
+                        android:inputType="number"
+                        android:maxLines="1"
+                        android:paddingHorizontal="12dp"
+                        android:textColor="@color/jestra_text_primary"
+                        android:textColorHint="@color/jestra_text_secondary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="0dp"
-                    android:layout_height="48dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_input_field"
-                    android:hint="@string/unit_ml"
-                    android:importantForAutofill="no"
-                    android:inputType="number"
-                    android:paddingHorizontal="12dp"
-                    android:textColor="@color/jestra_text_primary"
-                    android:textSize="14sp" />
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="4dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/water_target_label"
+                        android:textColor="@color/jestra_text_secondary"
+                        android:textSize="11sp" />
+
+                    <EditText
+                        android:id="@+id/etRegWaterGoal"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/bg_input_field"
+                        android:hint="@string/unit_ml"
+                        android:imeOptions="actionDone"
+                        android:importantForAutofill="no"
+                        android:inputType="number"
+                        android:maxLines="1"
+                        android:paddingHorizontal="12dp"
+                        android:textColor="@color/jestra_text_primary"
+                        android:textColorHint="@color/jestra_text_secondary"
+                        android:textSize="14sp" />
+                </LinearLayout>
             </LinearLayout>
 
             <TextView

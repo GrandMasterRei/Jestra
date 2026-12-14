@@ -1,3 +1,4 @@
+
 package com.example.jestra.ui;
 
 import android.content.Context;
@@ -17,14 +18,12 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.example.jestra.R;
 import com.example.jestra.data.AppDatabase;
 import com.example.jestra.data.SessionManager;
 import com.example.jestra.data.User;
+import com.example.jestra.util.InsetsUtils;
 import com.example.jestra.util.NutritionCalculator;
 import com.example.jestra.widget.JestraWidgetProvider;
 
@@ -63,18 +62,11 @@ public class RegisterActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_register);
 
-        View root = findViewById(android.R.id.content);
-        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
-            Insets bars = insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return insets;
-        });
-
         db = AppDatabase.getDatabase(this);
         sessionManager = new SessionManager(this);
 
         svRegister = findViewById(R.id.svRegister);
+        InsetsUtils.applyKeyboardInsets(svRegister);
         cardDailyTargets = findViewById(R.id.cardDailyTargets);
 
         etName = findViewById(R.id.etRegName);
@@ -96,45 +88,53 @@ public class RegisterActivity extends AppCompatActivity {
         etWaterGoal = findViewById(R.id.etRegWaterGoal);
         tvPlanFeedback = findViewById(R.id.tvPlanFeedback);
 
-        spUnitSystem.setAdapter(new ArrayAdapter<>(
+        ArrayAdapter<String> unitAdapter = new ArrayAdapter<>(
                 this,
-                android.R.layout.simple_spinner_dropdown_item,
+                R.layout.item_spinner_dark,
                 new String[]{
                         getString(R.string.unit_metric),
                         getString(R.string.unit_imperial)
                 }
-        ));
+        );
+        unitAdapter.setDropDownViewResource(R.layout.item_spinner_dropdown_dark);
+        spUnitSystem.setAdapter(unitAdapter);
 
-        spGender.setAdapter(new ArrayAdapter<>(
+        ArrayAdapter<String> genderAdapter = new ArrayAdapter<>(
                 this,
-                android.R.layout.simple_spinner_dropdown_item,
+                R.layout.item_spinner_dark,
                 new String[]{
                         getString(R.string.gender_male),
                         getString(R.string.gender_female)
                 }
-        ));
+        );
+        genderAdapter.setDropDownViewResource(R.layout.item_spinner_dropdown_dark);
+        spGender.setAdapter(genderAdapter);
 
-        spGoalType.setAdapter(new ArrayAdapter<>(
+        ArrayAdapter<String> goalAdapter = new ArrayAdapter<>(
                 this,
-                android.R.layout.simple_spinner_dropdown_item,
+                R.layout.item_spinner_dark,
                 new String[]{
                         getString(R.string.goal_lose),
                         getString(R.string.goal_maintain),
                         getString(R.string.goal_gain)
                 }
-        ));
+        );
+        goalAdapter.setDropDownViewResource(R.layout.item_spinner_dropdown_dark);
+        spGoalType.setAdapter(goalAdapter);
         spGoalType.setSelection(1);
 
-        spActivity.setAdapter(new ArrayAdapter<>(
+        ArrayAdapter<String> activityAdapter = new ArrayAdapter<>(
                 this,
-                android.R.layout.simple_spinner_dropdown_item,
+                R.layout.item_spinner_dark,
                 new String[]{
                         getString(R.string.act_sedentary),
                         getString(R.string.act_light),
                         getString(R.string.act_moderate),
                         getString(R.string.act_very)
                 }
-        ));
+        );
+        activityAdapter.setDropDownViewResource(R.layout.item_spinner_dropdown_dark);
+        spActivity.setAdapter(activityAdapter);
         spActivity.setSelection(1);
 
         spUnitSystem.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {

@@ -23,15 +23,15 @@ import java.util.Locale;
 
 public class DailyLogAdapter extends RecyclerView.Adapter<DailyLogAdapter.LogViewHolder> {
 
-    private static final int TXT_WATER   = Color.parseColor("#1D4ED8");
-    private static final int TXT_MEAL    = Color.parseColor("#15803D");
-    private static final int TXT_SKIPPED = Color.parseColor("#B45309");
-    private static final int TXT_HABIT   = Color.parseColor("#6D28D9");
+    private static final int TXT_WATER   = Color.parseColor("#22D3EE");
+    private static final int TXT_MEAL    = Color.parseColor("#34D399");
+    private static final int TXT_SKIPPED = Color.parseColor("#FBBF24");
+    private static final int TXT_HABIT   = Color.parseColor("#A78BFA");
 
-    private static final int BG_WATER   = Color.parseColor("#DBEAFE");
-    private static final int BG_MEAL    = Color.parseColor("#DCFCE7");
-    private static final int BG_SKIPPED = Color.parseColor("#FEF3C7");
-    private static final int BG_HABIT   = Color.parseColor("#EDE9FE");
+    private static final int BG_WATER   = Color.parseColor("#112B3C");
+    private static final int BG_MEAL    = Color.parseColor("#122B24");
+    private static final int BG_SKIPPED = Color.parseColor("#2E2212");
+    private static final int BG_HABIT   = Color.parseColor("#231A38");
 
     public interface OnLogActionListener {
         void onEditLog(DailyLog log);

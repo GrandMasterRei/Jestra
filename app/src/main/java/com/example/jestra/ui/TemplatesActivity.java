@@ -5,8 +5,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.InputFilter;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -31,6 +31,7 @@ import com.example.jestra.data.MealPlan;
 import com.example.jestra.data.QuickTrigger;
 import com.example.jestra.data.SessionManager;
 import com.example.jestra.network.GlobalFoodRepository;
+import com.example.jestra.util.BentoUiKit;
 import com.example.jestra.util.DietPlanImporter;
 import com.example.jestra.widget.JestraWidgetProvider;
 
@@ -55,7 +56,7 @@ public class TemplatesActivity extends AppCompatActivity {
 
     private void showLoading(String message) {
         dismissLoading();
-        loadingDialog = new AlertDialog.Builder(this)
+        loadingDialog = BentoUiKit.darkDialogBuilder(this)
                 .setMessage(message)
                 .setCancelable(false)
                 .show();
@@ -180,7 +181,7 @@ public class TemplatesActivity extends AppCompatActivity {
 
                 boolean tr = Locale.getDefault().getLanguage().startsWith("tr");
 
-                new AlertDialog.Builder(TemplatesActivity.this)
+                BentoUiKit.darkDialogBuilder(TemplatesActivity.this)
                         .setTitle(localized)
                         .setMessage(tr
                                 ? "Bu \u00f6\u011f\u00fcn\u00fcn atland\u0131 durumunu nas\u0131l d\u00fczeltmek istersin?"
@@ -244,7 +245,7 @@ public class TemplatesActivity extends AppCompatActivity {
                         plan.mealName
                 );
 
-                new AlertDialog.Builder(TemplatesActivity.this)
+                BentoUiKit.darkDialogBuilder(TemplatesActivity.this)
                         .setTitle(getString(R.string.delete_meal_title))
                         .setMessage(getString(R.string.delete_meal_msg, localized))
                         .setPositiveButton(
@@ -327,7 +328,7 @@ public class TemplatesActivity extends AppCompatActivity {
     private void showResetPlanDialog() {
         boolean isTr = Locale.getDefault().getLanguage().startsWith("tr");
 
-        new AlertDialog.Builder(this)
+        BentoUiKit.darkDialogBuilder(this)
                 .setTitle(isTr ? "\u00d6\u011f\u00fcn Plan\u0131n\u0131 S\u0131f\u0131rla" : "Reset Meal Plan")
                 .setMessage(isTr
                         ? "Mevcut t\u00fcm \u00f6\u011f\u00fcn planlar\u0131n\u0131 ve i\u00e7indeki besinleri silmek istiyor musun?"
@@ -404,25 +405,22 @@ public class TemplatesActivity extends AppCompatActivity {
     }
 
     private void showPasteDietDialog() {
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(48, 24, 48, 12);
+        LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
-        EditText etDiet = new EditText(this);
-        etDiet.setHint(getString(R.string.diet_text_dialog_hint));
+        EditText etDiet = BentoUiKit.createDialogInput(
+                this, getString(R.string.diet_text_dialog_hint),
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE, 0, false);
         etDiet.setMinLines(4);
-        etDiet.setInputType(
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
-        );
-
+        etDiet.setGravity(Gravity.TOP | Gravity.START);
         layout.addView(etDiet);
 
         boolean isTr = Locale.getDefault().getLanguage().startsWith("tr");
 
-        new AlertDialog.Builder(this)
+        BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.diet_text_dialog_title))
                 .setView(layout)
                 .setPositiveButton(getString(R.string.analyze_btn), (d, w) -> {
+                    BentoUiKit.hideKeyboard(this, etDiet);
                     final String input = etDiet.getText().toString();
 
                     showLoading(isTr
@@ -441,7 +439,7 @@ public class TemplatesActivity extends AppCompatActivity {
                         });
                     });
                 })
-                .setNegativeButton(getString(R.string.cancel), null)
+                .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etDiet))
                 .show();
     }
 
@@ -473,7 +471,7 @@ public class TemplatesActivity extends AppCompatActivity {
             preview.append("\n");
         }
 
-        new AlertDialog.Builder(this)
+        BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.detected_plan_title))
                 .setMessage(preview.toString().trim())
                 .setPositiveButton(
@@ -568,22 +566,19 @@ public class TemplatesActivity extends AppCompatActivity {
 
         final Context appCtx = getApplicationContext();
 
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(48, 24, 48, 12);
+        LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
-        EditText etMl = new EditText(this);
-        etMl.setHint("ml (200, 500, 1000...)");
-        etMl.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etMl.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
+        EditText etMl = BentoUiKit.createDialogInput(
+                this, "ml (200, 500, 1000...)", InputType.TYPE_CLASS_NUMBER, 4, false);
         etMl.setText(String.valueOf(waterTrigger.waterMl));
-
+        etMl.setSelectAllOnFocus(true);
         layout.addView(etMl);
 
-        new AlertDialog.Builder(this)
+        BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.widget_water_portion))
                 .setView(layout)
                 .setPositiveButton(getString(R.string.save), (d, w) -> {
+                    BentoUiKit.hideKeyboard(this, etMl);
                     int ml = 200;
 
                     try {
@@ -600,41 +595,31 @@ public class TemplatesActivity extends AppCompatActivity {
                         });
                     }
                 })
-                .setNegativeButton(getString(R.string.cancel), null)
+                .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etMl))
                 .show();
     }
 
     private void showAddExtraMealDialog() {
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(48, 24, 48, 12);
+        LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
-        EditText etName = new EditText(this);
-        etName.setHint(getString(R.string.new_meal_name_hint));
-        etName.setMaxLines(1);
-        etName.setFilters(new InputFilter[]{new InputFilter.LengthFilter(50)});
-        etName.setInputType(
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        );
-
+        EditText etName = BentoUiKit.createDialogInput(
+                this, getString(R.string.new_meal_name_hint),
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 50, false);
         layout.addView(etName);
 
-        EditText etStart = new EditText(this);
-        etStart.setHint(getString(R.string.start_hour_hint));
-        etStart.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etStart.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2)});
+        EditText etStart = BentoUiKit.createDialogInput(
+                this, getString(R.string.start_hour_hint), InputType.TYPE_CLASS_NUMBER, 2, true);
         layout.addView(etStart);
 
-        EditText etEnd = new EditText(this);
-        etEnd.setHint(getString(R.string.end_hour_hint));
-        etEnd.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etEnd.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2)});
+        EditText etEnd = BentoUiKit.createDialogInput(
+                this, getString(R.string.end_hour_hint), InputType.TYPE_CLASS_NUMBER, 2, true);
         layout.addView(etEnd);
 
-        new AlertDialog.Builder(this)
+        BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.new_meal_dialog_title))
                 .setView(layout)
                 .setPositiveButton(getString(R.string.add_btn), (d, w) -> {
+                    BentoUiKit.hideKeyboard(this, etEnd);
                     String name = etName.getText().toString().trim();
 
                     if (name.isEmpty()) {
@@ -686,7 +671,7 @@ public class TemplatesActivity extends AppCompatActivity {
                     AppDatabase.databaseWriteExecutor.execute(() ->
                             db.appDao().insertMealPlan(newPlan));
                 })
-                .setNegativeButton(getString(R.string.cancel), null)
+                .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etEnd))
                 .show();
     }
 }

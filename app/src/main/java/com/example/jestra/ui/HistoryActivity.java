@@ -1,6 +1,5 @@
 package com.example.jestra.ui;
 
-import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.content.Context;
 import android.os.Bundle;
@@ -20,6 +19,7 @@ import com.example.jestra.R;
 import com.example.jestra.data.AppDatabase;
 import com.example.jestra.data.DailyLog;
 import com.example.jestra.data.SessionManager;
+import com.example.jestra.util.BentoUiKit;
 import com.example.jestra.widget.JestraWidgetProvider;
 
 import java.text.SimpleDateFormat;
@@ -209,101 +209,78 @@ public class HistoryActivity extends AppCompatActivity {
         boolean isTr = isTurkish();
         final Context appContext = getApplicationContext();
 
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(48, 24, 48, 12);
+        LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
         if ("WATER".equals(log.category)) {
-
-            EditText etWater = new EditText(this);
-            etWater.setHint(isTr ? "Su Miktarı (ml)" : "Water Amount (ml)");
-            etWater.setInputType(InputType.TYPE_CLASS_NUMBER);
+            EditText etWater = BentoUiKit.createDialogInput(
+                    this, isTr ? "Su Miktarı (ml)" : "Water Amount (ml)",
+                    InputType.TYPE_CLASS_NUMBER, 5, false);
             etWater.setText(String.valueOf(log.waterMl));
-
             layout.addView(etWater);
 
-            new AlertDialog.Builder(this)
+            BentoUiKit.darkDialogBuilder(this)
                     .setTitle(isTr ? "Su Kaydını Düzenle" : "Edit Water Log")
                     .setView(layout)
                     .setPositiveButton(isTr ? "Kaydet" : "Save", (d, w) -> {
-
+                        BentoUiKit.hideKeyboard(this, etWater);
                         int ml = log.waterMl;
-
                         try {
-                            ml = Integer.parseInt(
-                                    etWater.getText().toString().trim()
-                            );
+                            ml = Integer.parseInt(etWater.getText().toString().trim());
                         } catch (Exception ignored) {
                         }
-
                         if (ml > 0) {
-
                             log.waterMl = ml;
                             log.title = (isTr ? "Su (+" : "Water (+") + ml + " ml)";
-
                             AppDatabase.databaseWriteExecutor.execute(() -> {
                                 db.appDao().updateLog(log);
                                 JestraWidgetProvider.refreshAllWidgets(appContext);
                             });
                         }
                     })
-                    .setNegativeButton(isTr ? "İptal" : "Cancel", null)
+                    .setNegativeButton(isTr ? "İptal" : "Cancel", (d, w) -> BentoUiKit.hideKeyboard(this, etWater))
                     .show();
-
         } else {
-
-            EditText etTitle = new EditText(this);
-            etTitle.setHint(isTr ? "Öğün Adı" : "Meal Name");
+            EditText etTitle = BentoUiKit.createDialogInput(
+                    this, isTr ? "Öğün Adı" : "Meal Name",
+                    InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 80, false);
             etTitle.setText(log.title);
-
             layout.addView(etTitle);
 
-            EditText etCal = new EditText(this);
-            etCal.setHint(isTr ? "Kalori (kcal)" : "Calories (kcal)");
-            etCal.setInputType(InputType.TYPE_CLASS_NUMBER);
+            EditText etCal = BentoUiKit.createDialogInput(
+                    this, isTr ? "Kalori (kcal)" : "Calories (kcal)",
+                    InputType.TYPE_CLASS_NUMBER, 5, true);
             etCal.setText(String.valueOf(log.calories));
-
             layout.addView(etCal);
 
-            EditText etProt = new EditText(this);
-            etProt.setHint("Protein (g)");
-            etProt.setInputType(
-                    InputType.TYPE_CLASS_NUMBER
-                            | InputType.TYPE_NUMBER_FLAG_DECIMAL
-            );
+            EditText etProt = BentoUiKit.createDialogInput(
+                    this, "Protein (g)",
+                    InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 6, true);
             etProt.setText(String.valueOf(log.protein));
-
             layout.addView(etProt);
 
-            new AlertDialog.Builder(this)
+            BentoUiKit.darkDialogBuilder(this)
                     .setTitle(isTr ? "Öğün Kaydını Düzenle" : "Edit Meal Log")
                     .setView(layout)
                     .setPositiveButton(isTr ? "Kaydet" : "Save", (d, w) -> {
-
+                        BentoUiKit.hideKeyboard(this, etProt);
                         String title = etTitle.getText().toString().trim();
-
                         if (!title.isEmpty()) {
                             log.title = title;
                         }
-
                         try {
-                            log.calories = Integer.parseInt(
-                                    etCal.getText().toString().trim()
-                            );
+                            log.calories = Integer.parseInt(etCal.getText().toString().trim());
                         } catch (Exception ignored) {
                         }
-
                         try {
                             log.protein = parseDecimal(etProt.getText().toString());
                         } catch (NumberFormatException ignored) {
                         }
-
                         AppDatabase.databaseWriteExecutor.execute(() -> {
                             db.appDao().updateLog(log);
                             JestraWidgetProvider.refreshAllWidgets(appContext);
                         });
                     })
-                    .setNegativeButton(isTr ? "İptal" : "Cancel", null)
+                    .setNegativeButton(isTr ? "İptal" : "Cancel", (d, w) -> BentoUiKit.hideKeyboard(this, etProt))
                     .show();
         }
     }

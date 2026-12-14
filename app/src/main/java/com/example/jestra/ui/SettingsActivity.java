@@ -1,10 +1,8 @@
 package com.example.jestra.ui;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
-import android.text.InputFilter;
 import android.text.InputType;
 import android.view.View;
 import android.widget.Button;
@@ -26,6 +24,7 @@ import com.example.jestra.data.AppDatabase;
 import com.example.jestra.data.SessionManager;
 import com.example.jestra.data.User;
 import com.example.jestra.service.SoundHelper;
+import com.example.jestra.util.BentoUiKit;
 import com.example.jestra.util.NutritionCalculator;
 import com.example.jestra.widget.JestraWidgetProvider;
 
@@ -128,42 +127,37 @@ public class SettingsActivity extends AppCompatActivity {
         User userSnapshot = currentUser;
         if (userSnapshot == null) return;
 
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(48, 24, 48, 12);
+        LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
-        EditText etWeight = new EditText(this);
-        etWeight.setHint(getString(R.string.weight_kg_hint));
-        etWeight.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etWeight.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
+        EditText etWeight = BentoUiKit.createDialogInput(
+                this, getString(R.string.weight_kg_hint),
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 6, false);
         etWeight.setText(String.valueOf(userSnapshot.weightKg > 0 ? userSnapshot.weightKg : 70f));
         layout.addView(etWeight);
 
-        EditText etTargetWeight = new EditText(this);
-        etTargetWeight.setHint(getString(R.string.target_kg_hint));
-        etTargetWeight.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etTargetWeight.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
+        EditText etTargetWeight = BentoUiKit.createDialogInput(
+                this, getString(R.string.target_kg_hint),
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 6, true);
         etTargetWeight.setText(String.valueOf(userSnapshot.targetWeightKg > 0 ? userSnapshot.targetWeightKg : 70f));
         layout.addView(etTargetWeight);
 
-        EditText etFat = new EditText(this);
-        etFat.setHint(getString(R.string.settings_fat_waist_hint));
-        etFat.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etFat.setFilters(new InputFilter[]{new InputFilter.LengthFilter(5)});
+        EditText etFat = BentoUiKit.createDialogInput(
+                this, getString(R.string.settings_fat_waist_hint),
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 5, true);
         if (userSnapshot.bodyFatPercent > 0) etFat.setText(String.valueOf(userSnapshot.bodyFatPercent));
         layout.addView(etFat);
 
-        EditText etWaist = new EditText(this);
-        etWaist.setHint(getString(R.string.settings_waist_hint));
-        etWaist.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etWaist.setFilters(new InputFilter[]{new InputFilter.LengthFilter(5)});
+        EditText etWaist = BentoUiKit.createDialogInput(
+                this, getString(R.string.settings_waist_hint),
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 5, true);
         if (userSnapshot.waistCm > 0) etWaist.setText(String.valueOf(userSnapshot.waistCm));
         layout.addView(etWaist);
 
-        new AlertDialog.Builder(this)
+        BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.body_metrics_header))
                 .setView(layout)
                 .setPositiveButton(getString(R.string.settings_recalc_save_btn), (d, w) -> {
+                    BentoUiKit.hideKeyboard(this, etWaist);
                     float weight = parseFloatOr(etWeight.getText().toString(), 70f);
                     float targetW = parseFloatOr(etTargetWeight.getText().toString(), weight);
                     float fat = parseFloatOr(etFat.getText().toString(), 0f);
@@ -205,7 +199,7 @@ public class SettingsActivity extends AppCompatActivity {
                         });
                     });
                 })
-                .setNegativeButton(getString(R.string.cancel), null)
+                .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etWaist))
                 .show();
     }
 
@@ -213,35 +207,28 @@ public class SettingsActivity extends AppCompatActivity {
         User userSnapshot = currentUser;
         if (userSnapshot == null) return;
 
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(48, 24, 48, 12);
+        LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
-        EditText etCal = new EditText(this);
-        etCal.setHint(getString(R.string.calorie_target_label));
-        etCal.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etCal.setFilters(new InputFilter[]{new InputFilter.LengthFilter(5)});
+        EditText etCal = BentoUiKit.createDialogInput(
+                this, getString(R.string.calorie_target_label), InputType.TYPE_CLASS_NUMBER, 5, false);
         etCal.setText(String.valueOf(userSnapshot.dailyCalorieGoal));
         layout.addView(etCal);
 
-        EditText etProt = new EditText(this);
-        etProt.setHint(getString(R.string.protein_target_label));
-        etProt.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etProt.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
+        EditText etProt = BentoUiKit.createDialogInput(
+                this, getString(R.string.protein_target_label), InputType.TYPE_CLASS_NUMBER, 4, true);
         etProt.setText(String.valueOf(userSnapshot.dailyProteinGoal));
         layout.addView(etProt);
 
-        EditText etWater = new EditText(this);
-        etWater.setHint(getString(R.string.water_target_label));
-        etWater.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etWater.setFilters(new InputFilter[]{new InputFilter.LengthFilter(5)});
+        EditText etWater = BentoUiKit.createDialogInput(
+                this, getString(R.string.water_target_label), InputType.TYPE_CLASS_NUMBER, 5, true);
         etWater.setText(String.valueOf(userSnapshot.dailyWaterGoalMl));
         layout.addView(etWater);
 
-        new AlertDialog.Builder(this)
+        BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.daily_targets_card))
                 .setView(layout)
                 .setPositiveButton(getString(R.string.save), (d, w) -> {
+                    BentoUiKit.hideKeyboard(this, etWater);
                     int cal = userSnapshot.dailyCalorieGoal;
                     int prot = userSnapshot.dailyProteinGoal;
                     int water = userSnapshot.dailyWaterGoalMl;
@@ -284,7 +271,7 @@ public class SettingsActivity extends AppCompatActivity {
                         });
                     });
                 })
-                .setNegativeButton(getString(R.string.cancel), null)
+                .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etWater))
                 .show();
     }
 
@@ -320,7 +307,7 @@ public class SettingsActivity extends AppCompatActivity {
                 getString(R.string.language_turkish),
                 getString(R.string.language_english)
         };
-        new AlertDialog.Builder(this)
+        BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.app_language_label))
                 .setItems(langs, (d, which) -> {
                     if (which == 0) {

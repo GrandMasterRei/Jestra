@@ -82,7 +82,6 @@ public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealVi
         card.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (16 * d));
         card.setBackground(createCardDrawable(d));
 
-        // Üst Satır
         LinearLayout topRow = new LinearLayout(ctx);
         topRow.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -98,7 +97,7 @@ public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealVi
         nameBadgeRow.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView tvName = new TextView(ctx);
-        tvName.setTextColor(Color.parseColor("#0F172A"));
+        tvName.setTextColor(Color.parseColor("#F8FAFC"));
         tvName.setTextSize(16f);
         tvName.setTypeface(mediumTypeface);
         nameBadgeRow.addView(tvName);
@@ -117,7 +116,7 @@ public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealVi
         titleCol.addView(nameBadgeRow);
 
         TextView tvTime = new TextView(ctx);
-        tvTime.setTextColor(Color.parseColor("#64748B"));
+        tvTime.setTextColor(Color.parseColor("#94A3B8"));
         tvTime.setTextSize(12f);
         LinearLayout.LayoutParams timeParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -131,13 +130,12 @@ public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealVi
         tvMacroBadge.setPadding((int) (10 * d), (int) (5 * d), (int) (10 * d), (int) (5 * d));
         tvMacroBadge.setTextSize(12f);
         tvMacroBadge.setTypeface(mediumTypeface);
-        tvMacroBadge.setTextColor(Color.parseColor("#FF5A36"));
-        tvMacroBadge.setBackground(createPillDrawable("#FFF1EE", 10 * d));
+        tvMacroBadge.setTextColor(Color.parseColor("#FB7185"));
+        tvMacroBadge.setBackground(createPillDrawable("#2C1822", 10 * d));
         topRow.addView(tvMacroBadge);
 
         card.addView(topRow);
 
-        // Alt Aksiyon Satırı
         LinearLayout bottomRow = new LinearLayout(ctx);
         LinearLayout.LayoutParams bottomParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -147,26 +145,26 @@ public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealVi
         bottomRow.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView btnEdit = new TextView(ctx);
-        LinearLayout.LayoutParams editParams = new LinearLayout.LayoutParams(0, (int) (38 * d), 1f);
+        LinearLayout.LayoutParams editParams = new LinearLayout.LayoutParams(0, (int) (48 * d), 1f);
         editParams.rightMargin = (int) (8 * d);
         btnEdit.setLayoutParams(editParams);
         btnEdit.setGravity(Gravity.CENTER);
         btnEdit.setText(ctx.getString(R.string.edit_contents_btn));
-        btnEdit.setTextColor(Color.parseColor("#0284C7"));
+        btnEdit.setTextColor(Color.parseColor("#22D3EE"));
         btnEdit.setTextSize(13f);
         btnEdit.setTypeface(mediumTypeface);
-        btnEdit.setBackground(createPillDrawable("#E0F2FE", 10 * d));
+        btnEdit.setBackground(createPillDrawable("#112B3C", 12 * d));
         bottomRow.addView(btnEdit);
 
         TextView btnSkip = new TextView(ctx);
         LinearLayout.LayoutParams skipParams = new LinearLayout.LayoutParams(
-                (int) (84 * d), (int) (38 * d));
+                (int) (92 * d), (int) (48 * d));
         btnSkip.setLayoutParams(skipParams);
         btnSkip.setGravity(Gravity.CENTER);
-        btnSkip.setTextColor(Color.parseColor("#475569"));
+        btnSkip.setTextColor(Color.parseColor("#CBD5E1"));
         btnSkip.setTextSize(13f);
         btnSkip.setTypeface(mediumTypeface);
-        btnSkip.setBackground(createPillDrawable("#F1F5F9", 10 * d));
+        btnSkip.setBackground(createPillDrawable("#1E293B", 12 * d));
         bottomRow.addView(btnSkip);
 
         card.addView(bottomRow);
@@ -198,25 +196,25 @@ public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealVi
         if (isLogged) {
             holder.tvStatusBadge.setVisibility(View.VISIBLE);
             holder.tvStatusBadge.setText(ctx.getString(R.string.completed_badge));
-            holder.tvStatusBadge.setTextColor(Color.parseColor("#0284C7"));
-            holder.tvStatusBadge.setBackground(createPillDrawable("#E0F2FE", 8 * d));
+            holder.tvStatusBadge.setTextColor(Color.parseColor("#22D3EE"));
+            holder.tvStatusBadge.setBackground(createPillDrawable("#112B3C", 8 * d));
             holder.btnSkip.setVisibility(View.GONE);
         } else if (isSkipped) {
             holder.tvStatusBadge.setVisibility(View.VISIBLE);
             holder.tvStatusBadge.setText(ctx.getString(R.string.skipped_badge));
-            holder.tvStatusBadge.setTextColor(Color.parseColor("#B45309"));
-            holder.tvStatusBadge.setBackground(createPillDrawable("#FEF3C7", 8 * d));
+            holder.tvStatusBadge.setTextColor(Color.parseColor("#FBBF24"));
+            holder.tvStatusBadge.setBackground(createPillDrawable("#2E2212", 8 * d));
             holder.btnSkip.setVisibility(View.VISIBLE);
             holder.btnSkip.setText(ctx.getString(R.string.undo_btn));
-            holder.btnSkip.setTextColor(Color.parseColor("#0F172A"));
-            holder.btnSkip.setBackground(createPillDrawable("#E2E8F0", 10 * d));
+            holder.btnSkip.setTextColor(Color.parseColor("#F8FAFC"));
+            holder.btnSkip.setBackground(createPillDrawable("#334155", 12 * d));
             holder.btnSkip.setOnClickListener(v -> listener.onUndoSkipMeal(skipLogId, plan));
         } else {
             holder.tvStatusBadge.setVisibility(View.GONE);
             holder.btnSkip.setVisibility(View.VISIBLE);
             holder.btnSkip.setText(ctx.getString(R.string.skip_btn));
-            holder.btnSkip.setTextColor(Color.parseColor("#475569"));
-            holder.btnSkip.setBackground(createPillDrawable("#F1F5F9", 10 * d));
+            holder.btnSkip.setTextColor(Color.parseColor("#CBD5E1"));
+            holder.btnSkip.setBackground(createPillDrawable("#1E293B", 12 * d));
             holder.btnSkip.setOnClickListener(v -> listener.onSkipMeal(plan));
         }
 
@@ -234,9 +232,9 @@ public class MealPlanAdapter extends RecyclerView.Adapter<MealPlanAdapter.MealVi
 
     private GradientDrawable createCardDrawable(float d) {
         GradientDrawable gd = new GradientDrawable();
-        gd.setColor(Color.WHITE);
+        gd.setColor(Color.parseColor("#11192C"));
         gd.setCornerRadius(16 * d);
-        gd.setStroke((int) d, Color.parseColor("#E2E8F0"));
+        gd.setStroke((int) d, Color.parseColor("#263348"));
         return gd;
     }
 

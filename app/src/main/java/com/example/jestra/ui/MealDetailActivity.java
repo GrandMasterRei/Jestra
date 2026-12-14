@@ -1,6 +1,5 @@
 package com.example.jestra.ui;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
@@ -34,6 +33,7 @@ import com.example.jestra.data.AppDatabase;
 import com.example.jestra.data.MealItem;
 import com.example.jestra.data.MealPlan;
 import com.example.jestra.network.GlobalFoodRepository;
+import com.example.jestra.util.BentoUiKit;
 import com.example.jestra.widget.JestraWidgetProvider;
 
 import java.util.ArrayList;
@@ -110,6 +110,7 @@ public class MealDetailActivity extends AppCompatActivity {
 
         etApiSearch.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                BentoUiKit.hideKeyboard(this, etApiSearch);
                 searchFoodSmart();
                 return true;
             }
@@ -129,7 +130,10 @@ public class MealDetailActivity extends AppCompatActivity {
         db.appDao().getMealItemsLive(mealPlanId).observe(this, adapter::setItems);
 
         View btnApiSearch = findViewById(R.id.btnDetailApiSearch);
-        btnApiSearch.setOnClickListener(v -> searchFoodSmart());
+        btnApiSearch.setOnClickListener(v -> {
+            BentoUiKit.hideKeyboard(this, etApiSearch);
+            searchFoodSmart();
+        });
         injectBarcodeButtonNextTo(btnApiSearch);
 
         findViewById(R.id.btnEditMealSchedule).setOnClickListener(v -> showEditScheduleDialog());
@@ -146,26 +150,29 @@ public class MealDetailActivity extends AppCompatActivity {
 
         TextView btnBarcode = new TextView(this);
         btnBarcode.setText(isTr ? "Barkod" : "Barcode");
-        btnBarcode.setTextColor(Color.parseColor("#0F172A"));
+        btnBarcode.setTextColor(Color.parseColor("#22D3EE"));
         btnBarcode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         btnBarcode.setTypeface(null, android.graphics.Typeface.BOLD);
         btnBarcode.setGravity(Gravity.CENTER);
         btnBarcode.setMaxLines(1);
-        btnBarcode.setMinWidth(Math.round(64 * d));
+        btnBarcode.setMinWidth(Math.round(68 * d));
         btnBarcode.setPadding(Math.round(12 * d), 0, Math.round(12 * d), 0);
 
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.RECTANGLE);
-        bg.setColor(Color.parseColor("#E2E8F0"));
-        bg.setCornerRadius(12 * d);
+        bg.setColor(Color.parseColor("#1E293B"));
+        bg.setStroke(Math.round(1 * d), Color.parseColor("#334155"));
+        bg.setCornerRadius(14 * d);
         btnBarcode.setBackground(bg);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, Math.round(48 * d));
         lp.leftMargin = Math.round(8 * d);
         lp.gravity = Gravity.CENTER_VERTICAL;
-        btnBarcode.setOnClickListener(v ->
-                barcodeLauncher.launch(new Intent(this, BarcodeScannerActivity.class)));
+        btnBarcode.setOnClickListener(v -> {
+            BentoUiKit.hideKeyboard(this, getCurrentFocus());
+            barcodeLauncher.launch(new Intent(this, BarcodeScannerActivity.class));
+        });
 
         parent.addView(btnBarcode, idx + 1, lp);
     }
@@ -255,28 +262,23 @@ public class MealDetailActivity extends AppCompatActivity {
     private void showEditScheduleDialog() {
         if (currentMealPlan == null) return;
 
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(48, 24, 48, 12);
+        LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
-        EditText etStart = new EditText(this);
-        etStart.setHint(getString(R.string.start_hour_hint));
-        etStart.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etStart.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2)});
+        EditText etStart = BentoUiKit.createDialogInput(
+                this, getString(R.string.start_hour_hint), InputType.TYPE_CLASS_NUMBER, 2, false);
         etStart.setText(String.valueOf(currentMealPlan.startHour));
         layout.addView(etStart);
 
-        EditText etEnd = new EditText(this);
-        etEnd.setHint(getString(R.string.end_hour_hint));
-        etEnd.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etEnd.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2)});
+        EditText etEnd = BentoUiKit.createDialogInput(
+                this, getString(R.string.end_hour_hint), InputType.TYPE_CLASS_NUMBER, 2, true);
         etEnd.setText(String.valueOf(currentMealPlan.endHour));
         layout.addView(etEnd);
 
-        new AlertDialog.Builder(this)
+        BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.edit_schedule_title))
                 .setView(layout)
                 .setPositiveButton(getString(R.string.save), (d, w) -> {
+                    BentoUiKit.hideKeyboard(this, etEnd);
                     int sH = parseIntSafe(etStart.getText().toString(), currentMealPlan.startHour);
                     int eH = parseIntSafe(etEnd.getText().toString(), currentMealPlan.endHour);
 
@@ -304,7 +306,7 @@ public class MealDetailActivity extends AppCompatActivity {
                         });
                     });
                 })
-                .setNegativeButton(getString(R.string.cancel), null)
+                .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etEnd))
                 .show();
     }
 
@@ -344,29 +346,27 @@ public class MealDetailActivity extends AppCompatActivity {
                     m.displayName, m.kcalPer100, m.proteinPer100, m.carbsPer100, m.fatPer100));
         }
 
-        new AlertDialog.Builder(this)
+        BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.select_food_title))
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> showGramsPromptForApiFood(items.get(which)))
                 .show();
     }
 
     private void showGramsPromptForApiFood(GlobalFoodRepository.FoodMatch food) {
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(48, 24, 48, 12);
+        LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
-        EditText etGrams = new EditText(this);
-        etGrams.setHint(getString(R.string.grams_prompt_hint));
-        etGrams.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etGrams.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
+        EditText etGrams = BentoUiKit.createDialogInput(
+                this, getString(R.string.grams_prompt_hint), InputType.TYPE_CLASS_NUMBER, 4, false);
         etGrams.setText(food.servingQuantity > 0 && food.servingQuantity <= 500
                 ? String.valueOf(Math.round(food.servingQuantity)) : "100");
+        etGrams.setSelectAllOnFocus(true);
         layout.addView(etGrams);
 
-        new AlertDialog.Builder(this)
+        BentoUiKit.darkDialogBuilder(this)
                 .setTitle(food.displayName)
                 .setView(layout)
                 .setPositiveButton(getString(R.string.add_to_meal_btn), (d, w) -> {
+                    BentoUiKit.hideKeyboard(this, etGrams);
                     int grams = parseIntSafe(etGrams.getText().toString(), 100);
                     if (grams <= 0) grams = 100;
                     if (grams > 5000) grams = 5000;
@@ -381,42 +381,36 @@ public class MealDetailActivity extends AppCompatActivity {
                             mealPlanId, food.displayName, grams, finalCal, finalProt, finalCarbs, finalFat);
                     mutateItemsAndRecalculate(() -> db.appDao().insertMealItem(item));
                 })
-                .setNegativeButton(getString(R.string.cancel), null)
+                .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etGrams))
                 .show();
     }
 
     private void showManualFoodDialog() {
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(48, 24, 48, 12);
+        LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
-        EditText etName = new EditText(this);
-        etName.setHint(getString(R.string.food_name_hint));
-        etName.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
+        EditText etName = BentoUiKit.createDialogInput(
+                this, getString(R.string.food_name_hint),
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 80, false);
         layout.addView(etName);
 
-        EditText etGrams = new EditText(this);
-        etGrams.setHint(getString(R.string.grams_hint));
-        etGrams.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etGrams.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
+        EditText etGrams = BentoUiKit.createDialogInput(
+                this, getString(R.string.grams_hint), InputType.TYPE_CLASS_NUMBER, 4, true);
         layout.addView(etGrams);
 
-        EditText etCal = new EditText(this);
-        etCal.setHint(getString(R.string.total_calories_hint));
-        etCal.setInputType(InputType.TYPE_CLASS_NUMBER);
-        etCal.setFilters(new InputFilter[]{new InputFilter.LengthFilter(5)});
+        EditText etCal = BentoUiKit.createDialogInput(
+                this, getString(R.string.total_calories_hint), InputType.TYPE_CLASS_NUMBER, 5, true);
         layout.addView(etCal);
 
-        EditText etProt = new EditText(this);
-        etProt.setHint(getString(R.string.total_protein_hint));
-        etProt.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etProt.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
+        EditText etProt = BentoUiKit.createDialogInput(
+                this, getString(R.string.total_protein_hint),
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 6, true);
         layout.addView(etProt);
 
-        new AlertDialog.Builder(this)
+        BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.manual_food_title))
                 .setView(layout)
                 .setPositiveButton(getString(R.string.add_btn), (d, w) -> {
+                    BentoUiKit.hideKeyboard(this, etProt);
                     String name = etName.getText().toString().trim();
                     if (name.isEmpty()) {
                         Toast.makeText(this, getString(R.string.food_name_required), Toast.LENGTH_SHORT).show();
@@ -442,7 +436,7 @@ public class MealDetailActivity extends AppCompatActivity {
                     MealItem item = new MealItem(mealPlanId, name, grams, cal, prot, 0.0, 0.0);
                     mutateItemsAndRecalculate(() -> db.appDao().insertMealItem(item));
                 })
-                .setNegativeButton(getString(R.string.cancel), null)
+                .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etProt))
                 .show();
     }
 
