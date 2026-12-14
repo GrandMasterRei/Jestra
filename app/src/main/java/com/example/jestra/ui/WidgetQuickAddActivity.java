@@ -393,24 +393,10 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
     }
 
     private double extractTypedGramsOrDefault(String rawQuery, GlobalFoodRepository.FoodMatch match) {
-        if (rawQuery != null) {
-            Matcher m = Pattern.compile("(?iu)\\b(\\d+(?:[.,]\\d+)?)\\s*(gr|g|gram|ml)\\b").matcher(rawQuery);
-            if (m.find()) {
-                try { return Double.parseDouble(m.group(1).replace(",", ".")); } catch (Exception ignored) {}
-            }
-            Matcher kgM = Pattern.compile("(?iu)\\b(\\d+(?:[.,]\\d+)?)\\s*(kg|lt|l|litre)\\b").matcher(rawQuery);
-            if (kgM.find()) {
-                try { return Double.parseDouble(kgM.group(1).replace(",", ".")) * 1000.0; } catch (Exception ignored) {}
-            }
+        if (match != null) {
+            return match.getResolvedMassGrams();
         }
-        if (match != null && match.portionSummary != null) {
-            Matcher pm = Pattern.compile("\\((\\d+(?:[.,]\\d+)?)\\s*(?:g|ml)\\)").matcher(match.portionSummary);
-            if (pm.find()) {
-                try { return Double.parseDouble(pm.group(1).replace(",", ".")); } catch (Exception ignored) {}
-            }
-        }
-        return (match != null && match.servingQuantity > 0 && match.servingQuantity <= 500)
-                ? match.servingQuantity : 100.0;
+        return 100.0;
     }
 
     private String formatAmountText(double amount) {

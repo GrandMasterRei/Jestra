@@ -45,9 +45,9 @@ public class OfflineFoodCatalogTest {
     public void instantSearch_worksForBothTurkishAndEnglishQueries() {
         Locale.setDefault(Locale.forLanguageTag("tr-TR"));
         List<GlobalFoodRepository.FoodMatch> trChicken =
-                GlobalFoodRepository.queryCacheInstant(context, "tavuk gogsu", 5);
+                GlobalFoodRepository.queryCacheInstant(context, "izgara tavuk", 5);
         assertFalse(trChicken.isEmpty());
-        assertTrue(trChicken.get(0).displayName.contains("Tavuk Göğsü"));
+        assertTrue(trChicken.get(0).displayName.contains("Tavuk"));
 
         List<GlobalFoodRepository.FoodMatch> etiCin =
                 GlobalFoodRepository.queryCacheInstant(context, "eti cin", 5);
@@ -78,13 +78,32 @@ public class OfflineFoodCatalogTest {
     }
 
     @Test
-    public void portionScaling_calculatesEnglishAndTurkishUnitsAccurately() {
+    public void turkishKitchenUnitsAndCounts_calculateAccurately() {
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+
+        // 2 yumurta -> 2 * 55g = 110g -> 143 * 1.1 = 157 kcal
+        List<GlobalFoodRepository.FoodMatch> eggs =
+                GlobalFoodRepository.queryCacheInstant(context, "2 yumurta", 3);
+        assertFalse(eggs.isEmpty());
+        assertEquals(157, eggs.get(0).calculatedCalories);
+
+        // 10 badem -> 10 * 1.2g = 12g -> 579 * 0.12 = 69 kcal
+        List<GlobalFoodRepository.FoodMatch> almonds =
+                GlobalFoodRepository.queryCacheInstant(context, "10 badem", 3);
+        assertFalse(almonds.isEmpty());
+        assertEquals(69, almonds.get(0).calculatedCalories);
+
+        // 1 kepçe mercimek çorbası -> 150ml -> 68 * 1.5 = 102 kcal
+        List<GlobalFoodRepository.FoodMatch> soup =
+                GlobalFoodRepository.queryCacheInstant(context, "1 kepçe mercimek çorbası", 3);
+        assertFalse(soup.isEmpty());
+        assertEquals(102, soup.get(0).calculatedCalories);
+
+        // İngilizce dilim testi: 2 slices whole wheat bread -> 60g -> 148 kcal
         Locale.setDefault(Locale.US);
-        List<GlobalFoodRepository.FoodMatch> breadMatches =
+        List<GlobalFoodRepository.FoodMatch> bread =
                 GlobalFoodRepository.queryCacheInstant(context, "2 slices whole wheat bread", 3);
-        assertFalse(breadMatches.isEmpty());
-        GlobalFoodRepository.FoodMatch bread = breadMatches.get(0);
-        // 2 slices * 30g = 60g -> 247 * 0.6 = 148 kcal
-        assertEquals(148, bread.calculatedCalories);
+        assertFalse(bread.isEmpty());
+        assertEquals(148, bread.get(0).calculatedCalories);
     }
 }

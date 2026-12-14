@@ -24,7 +24,7 @@ public class FoodCatalogHelper {
     private static final String DB_NAME = "jestra_foods.db";
     private static final String PREFS_NAME = "jestra_catalog_prefs";
     private static final String KEY_DB_VERSION = "catalog_db_version";
-    private static final int CATALOG_DB_VERSION = 1;
+    private static final int CATALOG_DB_VERSION = 2;
 
     private static volatile FoodCatalogHelper instance;
     private final File dbFile;
@@ -105,7 +105,7 @@ public class FoodCatalogHelper {
                 dbFile.getPath(), null, SQLiteDatabase.OPEN_READONLY);
              Cursor cursor = db.rawQuery(
                      "SELECT barcode, name_tr, name_en, brand, kcal_per_100g, protein_per_100g, " +
-                             "carbs_per_100g, fat_per_100g, serving_label_tr, serving_label_en, serving_grams " +
+                             "carbs_per_100g, fat_per_100g, serving_label_tr, serving_label_en, serving_grams, unit_grams " +
                              "FROM foods WHERE barcode = ? LIMIT 1",
                      new String[]{cleanBarcode}
              )) {
@@ -126,29 +126,58 @@ public class FoodCatalogHelper {
         String norm = normalizeForCatalog(parsed.cleanQuery);
         if (norm.isEmpty()) return results;
 
+        String[] rawTokens = norm.split("\\s+");
+        List<String> tokens = new ArrayList<>();
+        for (String t : rawTokens) {
+            if (!t.isEmpty()) tokens.add(t);
+        }
+        if (tokens.isEmpty()) return results;
+
         int safeLimit = Math.max(1, Math.min(maxResults, 50));
-        String prefixPattern = norm + "%";
-        String containsPattern = "%" + norm + "%";
         boolean isTr = isTurkishLocale();
+
+        // Çok kelimeli sıra bağımsız eşleşme (örn. "izgara tavuk" -> "Tavuk Göğsü (Izgara / Haşlama)")
+        StringBuilder trAnd = new StringBuilder();
+        StringBuilder enAnd = new StringBuilder();
+        List<String> args = new ArrayList<>();
+
+        for (int i = 0; i < tokens.size(); i++) {
+            if (i > 0) trAnd.append(" AND ");
+            trAnd.append("normalized_tr LIKE ?");
+            args.add("%" + tokens.get(i) + "%");
+        }
+        for (int i = 0; i < tokens.size(); i++) {
+            if (i > 0) enAnd.append(" AND ");
+            enAnd.append("normalized_en LIKE ?");
+            args.add("%" + tokens.get(i) + "%");
+        }
+
+        // Öncelik: Tam eşleşme -> İlk kelimeyle başlayan -> İçeren -> Kısa isim
+        String firstTokenPrefix = tokens.get(0) + "%";
+        String fullPrefix = norm + "%";
+        args.add(norm);
+        args.add(norm);
+        args.add(fullPrefix);
+        args.add(fullPrefix);
+        args.add(firstTokenPrefix);
+        args.add(firstTokenPrefix);
+        args.add(String.valueOf(safeLimit));
+
+        String sql = "SELECT barcode, name_tr, name_en, brand, kcal_per_100g, protein_per_100g, " +
+                "carbs_per_100g, fat_per_100g, serving_label_tr, serving_label_en, serving_grams, unit_grams " +
+                "FROM foods " +
+                "WHERE (" + trAnd + ") OR (" + enAnd + ") " +
+                "ORDER BY CASE " +
+                "  WHEN normalized_tr = ? OR normalized_en = ? THEN 0 " +
+                "  WHEN normalized_tr LIKE ? OR normalized_en LIKE ? THEN 1 " +
+                "  WHEN normalized_tr LIKE ? OR normalized_en LIKE ? THEN 2 " +
+                "  ELSE 3 " +
+                "END, LENGTH(name_tr) ASC " +
+                "LIMIT ?";
 
         try (SQLiteDatabase db = SQLiteDatabase.openDatabase(
                 dbFile.getPath(), null, SQLiteDatabase.OPEN_READONLY);
-             Cursor cursor = db.rawQuery(
-                     "SELECT barcode, name_tr, name_en, brand, kcal_per_100g, protein_per_100g, " +
-                             "carbs_per_100g, fat_per_100g, serving_label_tr, serving_label_en, serving_grams " +
-                             "FROM foods " +
-                             "WHERE normalized_tr LIKE ? OR normalized_en LIKE ? " +
-                             "ORDER BY CASE " +
-                             "  WHEN normalized_tr LIKE ? OR normalized_en LIKE ? THEN 0 " +
-                             "  ELSE 1 " +
-                             "END, LENGTH(name_en) ASC " +
-                             "LIMIT ?",
-                     new String[]{
-                             containsPattern, containsPattern,
-                             prefixPattern, prefixPattern,
-                             String.valueOf(safeLimit)
-                     }
-             )) {
+             Cursor cursor = db.rawQuery(sql, args.toArray(new String[0]))) {
             while (cursor.moveToNext()) {
                 results.add(mapCursorToFoodMatch(cursor, isTr, parsed));
             }
@@ -177,6 +206,7 @@ public class FoodCatalogHelper {
         double fat100 = c.getDouble(7);
         String srvLabel = isTr ? c.getString(8) : c.getString(9);
         double srvGrams = c.getDouble(10);
+        double unitGrams = c.getDouble(11);
 
         return GlobalFoodRepository.buildMatch(
                 barcode,
@@ -186,6 +216,7 @@ public class FoodCatalogHelper {
                 carb100,
                 fat100,
                 srvGrams,
+                unitGrams,
                 srvLabel,
                 parsed,
                 true
