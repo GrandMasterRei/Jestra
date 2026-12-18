@@ -24,9 +24,6 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContract;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModelProvider;
@@ -39,6 +36,7 @@ import com.example.jestra.data.MealItem;
 import com.example.jestra.data.MealPlan;
 import com.example.jestra.network.GlobalFoodRepository;
 import com.example.jestra.util.BentoUiKit;
+import com.example.jestra.util.InsetsUtils;
 import com.example.jestra.util.JestraUtils;
 import com.example.jestra.widget.JestraWidgetProvider;
 
@@ -145,13 +143,8 @@ public class MealDetailActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_meal_detail);
 
-        View root = findViewById(android.R.id.content);
-        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
-            Insets bars = insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return insets;
-        });
+        View svMealDetail = findViewById(R.id.svMealDetail);
+        InsetsUtils.applyKeyboardInsets(svMealDetail != null ? svMealDetail : findViewById(android.R.id.content));
 
         mealPlanId = getIntent().getIntExtra("MEAL_PLAN_ID", -1);
         if (mealPlanId == -1) {
@@ -394,6 +387,7 @@ public class MealDetailActivity extends AppCompatActivity {
                     });
                 })
                 .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etEnd))
+                .setOnCancelListener(d -> BentoUiKit.hideKeyboard(this, getCurrentFocus()))
                 .show();
     }
 
@@ -476,7 +470,10 @@ public class MealDetailActivity extends AppCompatActivity {
                     BentoUiKit.hideKeyboard(this, etGrams);
                     viewModel.selectedFoodForGrams.setValue(null);
                 })
-                .setOnCancelListener(d -> viewModel.selectedFoodForGrams.setValue(null))
+                .setOnCancelListener(d -> {
+                    BentoUiKit.hideKeyboard(this, etGrams);
+                    viewModel.selectedFoodForGrams.setValue(null);
+                })
                 .show();
     }
 
@@ -499,13 +496,26 @@ public class MealDetailActivity extends AppCompatActivity {
         EditText etProt = BentoUiKit.createDialogInput(
                 this, getString(R.string.total_protein_hint),
                 InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 6, true);
+        etProt.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         layout.addView(etProt);
+
+        EditText etCarbs = BentoUiKit.createDialogInput(
+                this, getString(R.string.total_carbs_hint),
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 6, true);
+        etCarbs.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+        layout.addView(etCarbs);
+
+        EditText etFat = BentoUiKit.createDialogInput(
+                this, getString(R.string.total_fat_hint),
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 6, true);
+        etFat.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        layout.addView(etFat);
 
         BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.manual_food_title))
                 .setView(layout)
                 .setPositiveButton(getString(R.string.add_btn), (d, w) -> {
-                    BentoUiKit.hideKeyboard(this, etProt);
+                    BentoUiKit.hideKeyboard(this, getCurrentFocus());
                     String name = etName.getText().toString().trim();
                     if (name.isEmpty()) {
                         Toast.makeText(this, getString(R.string.food_name_required), Toast.LENGTH_SHORT).show();
@@ -518,20 +528,31 @@ public class MealDetailActivity extends AppCompatActivity {
                     Integer parsedCal = JestraUtils.parseStrictInt(etCal.getText().toString());
                     int cal = parsedCal != null ? parsedCal : 0;
 
-                    Double parsedProt = JestraUtils.parseStrictDouble(etProt.getText().toString());
-                    double prot = (parsedProt != null && parsedProt > 0.0)
-                            ? Math.min(Math.round(parsedProt * 10.0) / 10.0, 1000.0)
-                            : 0.0;
+                    double prot = parseDoubleClamped(etProt.getText().toString(), 0.0, 1000.0);
+                    double carbs = parseDoubleClamped(etCarbs.getText().toString(), 0.0, 1000.0);
+                    double fat = parseDoubleClamped(etFat.getText().toString(), 0.0, 1000.0);
 
                     if (cal <= 0 || cal > 10000) {
                         Toast.makeText(this, getString(R.string.calorie_gt_zero), Toast.LENGTH_SHORT).show();
                         return;
                     }
 
-                    MealItem item = new MealItem(mealPlanId, name, grams, cal, prot, 0.0, 0.0);
+                    MealItem item = new MealItem(mealPlanId, name, grams, cal, prot, carbs, fat);
                     mutateItemsAndRecalculate(() -> db.appDao().insertMealItem(item));
                 })
-                .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etProt))
+                .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, getCurrentFocus()))
+                .setOnCancelListener(d -> BentoUiKit.hideKeyboard(this, getCurrentFocus()))
                 .show();
+    }
+
+    private double parseDoubleClamped(String s, double min, double max) {
+        try {
+            double val = Double.parseDouble(s.trim().replace(',', '.'));
+            if (val < min) return min;
+            if (val > max) return max;
+            return Math.round(val * 10.0) / 10.0;
+        } catch (Exception e) {
+            return min;
+        }
     }
 }

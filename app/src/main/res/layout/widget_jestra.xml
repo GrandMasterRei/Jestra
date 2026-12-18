@@ -6,7 +6,7 @@
     android:background="@drawable/bg_widget_container"
     android:padding="12dp">
 
-    <!-- ÜST BAR: MARKA + GİRİŞ VEYA SIRADAKİ ÖĞÜN + GERİ AL -->
+    <!-- ÜST BAR: MARKA + GİRİŞ VEYA SIRADAKİ ÖĞÜN + BARKOD + GERİ AL -->
     <LinearLayout
         android:id="@+id/widgetTopBar"
         android:layout_width="match_parent"
@@ -53,11 +53,23 @@
             android:ellipsize="end"
             android:gravity="center"
             android:maxLines="1"
-            android:maxWidth="195dp"
+            android:maxWidth="136dp"
             android:paddingHorizontal="10dp"
             android:textColor="#38BDF8"
             android:textSize="11sp"
             android:textStyle="bold"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/btnWidgetBarcode"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_widget_pill"
+            android:contentDescription="@string/quick_barcode_btn"
+            android:padding="5dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_barcode"
             android:visibility="gone" />
 
         <TextView

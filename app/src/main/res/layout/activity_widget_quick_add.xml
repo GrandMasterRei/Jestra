@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/svQuickAdd"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:clipToPadding="false"
     android:fillViewport="true"
+    android:isScrollContainer="true"
     android:overScrollMode="never"
     android:scrollbars="none">
 
@@ -219,42 +222,99 @@
                         android:textStyle="bold" />
                 </LinearLayout>
 
+                <EditText
+                    android:id="@+id/etKcalInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:hint="@string/optional_calories_hint"
+                    android:imeOptions="actionNext"
+                    android:importantForAutofill="no"
+                    android:inputType="number"
+                    android:maxLength="5"
+                    android:maxLines="1"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="11dp"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#64748B"
+                    android:textSize="14sp" />
+
                 <LinearLayout
+                    android:id="@+id/layoutManualMacrosRow"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="8dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
                     <EditText
-                        android:id="@+id/etKcalInput"
+                        android:id="@+id/etProteinInput"
                         android:layout_width="0dp"
                         android:layout_height="48dp"
-                        android:layout_marginEnd="10dp"
-                        android:layout_weight="0.85"
-                        android:hint="@string/optional_calories_hint"
+                        android:layout_marginEnd="4dp"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:hint="@string/protein_hint"
+                        android:imeOptions="actionNext"
                         android:importantForAutofill="no"
-                        android:inputType="number"
-                        android:paddingHorizontal="14dp"
-                        android:paddingVertical="11dp"
+                        android:inputType="numberDecimal"
+                        android:maxLength="6"
+                        android:maxLines="1"
+                        android:paddingHorizontal="6dp"
                         android:textColor="#FFFFFF"
-                        android:textColorHint="#64748B"
-                        android:textSize="14sp" />
+                        android:textColorHint="#94A3B8"
+                        android:textSize="12sp" />
 
-                    <Button
-                        android:id="@+id/btnSubmitFood"
+                    <EditText
+                        android:id="@+id/etCarbsInput"
                         android:layout_width="0dp"
                         android:layout_height="48dp"
-                        android:layout_weight="1.15"
-                        android:backgroundTint="@null"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:text="@string/quick_food_calc_btn"
-                        android:textAllCaps="false"
+                        android:layout_marginHorizontal="2dp"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:hint="@string/carbs_hint"
+                        android:imeOptions="actionNext"
+                        android:importantForAutofill="no"
+                        android:inputType="numberDecimal"
+                        android:maxLength="6"
+                        android:maxLines="1"
+                        android:paddingHorizontal="6dp"
                         android:textColor="#FFFFFF"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
+                        android:textColorHint="#94A3B8"
+                        android:textSize="12sp" />
+
+                    <EditText
+                        android:id="@+id/etFatInput"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:hint="@string/fat_hint"
+                        android:imeOptions="actionDone"
+                        android:importantForAutofill="no"
+                        android:inputType="numberDecimal"
+                        android:maxLength="6"
+                        android:maxLines="1"
+                        android:paddingHorizontal="6dp"
+                        android:textColor="#FFFFFF"
+                        android:textColorHint="#94A3B8"
+                        android:textSize="12sp" />
                 </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnSubmitFood"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:backgroundTint="@null"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/quick_food_calc_btn"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tvInlineFeedback"

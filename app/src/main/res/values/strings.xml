@@ -300,4 +300,13 @@
     <string name="widget_default_protein_goal" translatable="false">0g / 150g Protein</string>
     <string name="widget_default_water_zero" translatable="false">0 ml</string>
     <string name="widget_default_water_goal" translatable="false">/ 2500 ml</string>
+    <!-- Validation & Manual Macro Inputs -->
+    <string name="current_weight_required_error">Please enter your current weight.</string>
+    <string name="target_weight_required_error">Please enter your target weight.</string>
+    <string name="carbs_hint">Carbs (g)</string>
+    <string name="fat_hint">Fat (g)</string>
+    <string name="total_carbs_hint">Total carbs (g, optional)</string>
+    <string name="total_fat_hint">Total fat (g, optional)</string>
+    <string name="invalid_calorie_range_error">Calories must be between 1 and 10000.</string>
+    <string name="quick_session_macro_format">+%1$d kcal • P:%2$dg C:%3$dg F:%4$dg</string>
 </resources>

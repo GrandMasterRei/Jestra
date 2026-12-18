@@ -1,7 +1,9 @@
 package com.example.jestra.util;
 
+import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -9,10 +11,15 @@ import android.os.Build;
 import android.text.InputFilter;
 import android.util.TypedValue;
 import android.view.View;
+import android.view.Window;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 public final class BentoUiKit {
 
@@ -52,11 +59,44 @@ public final class BentoUiKit {
     }
 
     public static void hideKeyboard(Context ctx, View focusView) {
-        if (ctx == null || focusView == null) return;
-        InputMethodManager imm = (InputMethodManager) ctx.getSystemService(Context.INPUT_METHOD_SERVICE);
-        if (imm != null) {
-            imm.hideSoftInputFromWindow(focusView.getWindowToken(), 0);
+        if (ctx == null && focusView == null) return;
+
+        Activity activity = findActivity(ctx);
+        View target = focusView;
+        if (target == null && activity != null) {
+            target = activity.getCurrentFocus();
         }
+        if (target == null && activity != null && activity.getWindow() != null) {
+            target = activity.getWindow().getDecorView();
+        }
+
+        Context immCtx = ctx != null ? ctx : (target != null ? target.getContext() : null);
+        if (immCtx != null && target != null && target.getWindowToken() != null) {
+            InputMethodManager imm = (InputMethodManager) immCtx.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.hideSoftInputFromWindow(target.getWindowToken(), 0);
+            }
+        }
+
+        if (activity != null && activity.getWindow() != null) {
+            Window window = activity.getWindow();
+            WindowInsetsControllerCompat controller =
+                    WindowCompat.getInsetsController(window, window.getDecorView());
+            if (controller != null) {
+                controller.hide(WindowInsetsCompat.Type.ime());
+            }
+        }
+    }
+
+    private static Activity findActivity(Context ctx) {
+        Context current = ctx;
+        while (current instanceof ContextWrapper) {
+            if (current instanceof Activity) {
+                return (Activity) current;
+            }
+            current = ((ContextWrapper) current).getBaseContext();
+        }
+        return null;
     }
 
     @SuppressWarnings("deprecation")

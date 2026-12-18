@@ -9,9 +9,15 @@ import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -259,32 +265,80 @@ public class MainActivity extends AppCompatActivity {
         return getString(R.string.hint_widget_ready);
     }
 
+    private EditText createCompactMacroInput(String hint, int imeOption) {
+        EditText et = BentoUiKit.createDialogInput(
+                this, hint,
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL,
+                6, false);
+        et.setMaxLines(1);
+        et.setImeOptions(imeOption);
+        et.setGravity(Gravity.CENTER);
+        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        et.setPadding(BentoUiKit.dp(this, 6), 0, BentoUiKit.dp(this, 6), 0);
+        return et;
+    }
+
     private void showUnplannedEntryDialog() {
         if (isDialogSaving) return;
 
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
         EditText etTitle = BentoUiKit.createDialogInput(
                 this, getString(R.string.meal_name_hint),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 80, false);
+        etTitle.setMaxLines(1);
+        etTitle.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         layout.addView(etTitle);
 
         EditText etCal = BentoUiKit.createDialogInput(
                 this, getString(R.string.optional_calories_hint),
                 InputType.TYPE_CLASS_NUMBER, 5, true);
+        etCal.setMaxLines(1);
+        etCal.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         layout.addView(etCal);
 
-        EditText etProt = BentoUiKit.createDialogInput(
-                this, getString(R.string.protein_hint),
-                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 6, true);
-        layout.addView(etProt);
+        LinearLayout macroRow = new LinearLayout(this);
+        macroRow.setOrientation(LinearLayout.HORIZONTAL);
+        macroRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        EditText etProt = createCompactMacroInput(getString(R.string.protein_hint), EditorInfo.IME_ACTION_NEXT);
+        EditText etCarbs = createCompactMacroInput(getString(R.string.carbs_hint), EditorInfo.IME_ACTION_NEXT);
+        EditText etFat = createCompactMacroInput(getString(R.string.fat_hint), EditorInfo.IME_ACTION_DONE);
+
+        LinearLayout.LayoutParams colLp1 = new LinearLayout.LayoutParams(0, BentoUiKit.dp(this, 48), 1f);
+        colLp1.rightMargin = BentoUiKit.dp(this, 4);
+        LinearLayout.LayoutParams colLp2 = new LinearLayout.LayoutParams(0, BentoUiKit.dp(this, 48), 1f);
+        colLp2.leftMargin = BentoUiKit.dp(this, 2);
+        colLp2.rightMargin = BentoUiKit.dp(this, 2);
+        LinearLayout.LayoutParams colLp3 = new LinearLayout.LayoutParams(0, BentoUiKit.dp(this, 48), 1f);
+        colLp3.leftMargin = BentoUiKit.dp(this, 4);
+
+        macroRow.addView(etProt, colLp1);
+        macroRow.addView(etCarbs, colLp2);
+        macroRow.addView(etFat, colLp3);
+        layout.addView(macroRow, BentoUiKit.rowParams(this, 10));
+
+        scroll.addView(layout);
 
         AlertDialog dialog = BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.unplanned_meal_title))
-                .setView(layout)
+                .setView(scroll)
                 .setPositiveButton(getString(R.string.save), null)
-                .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etProt))
+                .setNegativeButton(getString(R.string.cancel), (d, w) ->
+                        BentoUiKit.hideKeyboard(this, layout))
+                .setOnCancelListener(d ->
+                        BentoUiKit.hideKeyboard(this, layout))
                 .create();
+
+        etFat.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                return true;
+            }
+            return false;
+        });
 
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             if (isDialogSaving) return;
@@ -298,19 +352,39 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
 
-            isDialogSaving = true;
-            BentoUiKit.hideKeyboard(this, etProt);
-            dialog.dismiss();
-
-            Integer rawCal = JestraUtils.parseStrictInt(etCal.getText().toString());
-            int parsedCal = (rawCal != null && rawCal > 0) ? Math.min(rawCal, 10000) : 0;
+            String rawCalStr = etCal.getText().toString().trim();
+            int parsedCal = 0;
+            if (!rawCalStr.isEmpty()) {
+                Integer rawCal = JestraUtils.parseStrictInt(rawCalStr);
+                if (rawCal == null || rawCal <= 0 || rawCal > 10000) {
+                    String errMsg = getString(R.string.invalid_calorie_range_error);
+                    etCal.setError(errMsg);
+                    etCal.requestFocus();
+                    Toast.makeText(MainActivity.this, errMsg, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                parsedCal = rawCal;
+            }
 
             Double rawProt = JestraUtils.parseStrictDouble(etProt.getText().toString());
             double parsedProt = (rawProt != null && rawProt > 0.0) ? Math.min(rawProt, 1000.0) : 0.0;
 
+            Double rawCarbs = JestraUtils.parseStrictDouble(etCarbs.getText().toString());
+            double parsedCarbs = (rawCarbs != null && rawCarbs > 0.0) ? Math.min(rawCarbs, 1000.0) : 0.0;
+
+            Double rawFat = JestraUtils.parseStrictDouble(etFat.getText().toString());
+            double parsedFat = (rawFat != null && rawFat > 0.0) ? Math.min(rawFat, 1000.0) : 0.0;
+
+            View focusTarget = dialog.getCurrentFocus() != null ? dialog.getCurrentFocus() : layout;
+            isDialogSaving = true;
+            BentoUiKit.hideKeyboard(this, focusTarget);
+            dialog.dismiss();
+
             final String queryTitle = rawTitle;
             final int manualCal = parsedCal;
             final double manualProt = parsedProt;
+            final double manualCarbs = parsedCarbs;
+            final double manualFat = parsedFat;
             final Context appContext = getApplicationContext();
 
             GlobalFoodRepository.NETWORK_EXECUTOR.execute(() -> {
@@ -318,8 +392,8 @@ public class MainActivity extends AppCompatActivity {
                     String finalTitle = queryTitle;
                     int finalCal = manualCal;
                     double finalProt = manualProt;
-                    double finalCarbs = 0.0;
-                    double finalFat = 0.0;
+                    double finalCarbs = manualCarbs;
+                    double finalFat = manualFat;
 
                     if (finalCal <= 0 && !queryTitle.isEmpty()) {
                         List<GlobalFoodRepository.FoodMatch> matches =
@@ -329,8 +403,8 @@ public class MainActivity extends AppCompatActivity {
                             finalTitle = top.displayName + " (" + top.portionSummary + ")";
                             finalCal = top.calculatedCalories;
                             if (finalProt <= 0.0) finalProt = top.calculatedProtein;
-                            finalCarbs = top.calculatedCarbs;
-                            finalFat = top.calculatedFat;
+                            if (finalCarbs <= 0.0) finalCarbs = top.calculatedCarbs;
+                            if (finalFat <= 0.0) finalFat = top.calculatedFat;
                         }
                     }
 
@@ -364,7 +438,7 @@ public class MainActivity extends AppCompatActivity {
                                     ? getString(R.string.log_macros_full_format, commitCal, commitProt, commitCarbs, commitFat)
                                     : getString(R.string.log_macros_simple_format, commitCal, commitProt);
 
-                            NotificationHelper.sendLogNotification(appContext, commitTitle, notifBody);
+                            NotificationHelper.sendLogNotification(appContext, "MEAL", commitTitle, notifBody);
                             JestraWidgetProvider.refreshAllWidgets(appContext);
                         } finally {
                             isDialogSaving = false;
@@ -377,5 +451,8 @@ public class MainActivity extends AppCompatActivity {
         }));
 
         dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
     }
 }

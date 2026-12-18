@@ -9,6 +9,7 @@ import android.os.Handler;
 import android.os.LocaleList;
 import android.os.Looper;
 import android.text.Editable;
+import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.util.TypedValue;
@@ -33,6 +34,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.example.jestra.R;
 import com.example.jestra.data.AppDao;
@@ -44,6 +47,7 @@ import com.example.jestra.network.GlobalFoodRepository;
 import com.example.jestra.service.NotificationHelper;
 import com.example.jestra.service.SoundHelper;
 import com.example.jestra.util.BentoUiKit;
+import com.example.jestra.util.InsetsUtils;
 import com.example.jestra.widget.JestraWidgetProvider;
 
 import java.util.ArrayList;
@@ -51,8 +55,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 
 public class WidgetQuickAddActivity extends AppCompatActivity {
@@ -60,6 +62,7 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
     public static final String EXTRA_MODE = "EXTRA_MODE";
     public static final String MODE_FOOD = "FOOD";
     public static final String MODE_WATER = "WATER";
+    public static final String EXTRA_OPEN_BARCODE = "EXTRA_OPEN_BARCODE";
 
     private static final String KEY_MODE = "state_mode";
     private static final String KEY_ACTIVE_CUSTOM_GRAMS = "state_active_custom_grams";
@@ -78,6 +81,9 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
     private ProgressBar pbTopProgress;
 
     private EditText etFoodInput, etKcalInput;
+    private EditText etProteinInput, etCarbsInput, etFatInput;
+    private LinearLayout layoutManualMacrosRow;
+    private boolean pendingAutoOpenBarcode = false;
 
     // Arka plan kaydı bitmeden ikinci dokunuşu engeller (çift kayıt koruması)
     private volatile boolean isCommitInProgress = false;
@@ -145,6 +151,11 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
         }
 
         bindViewsAndListeners();
+        if (savedInstanceState == null && getIntent() != null
+                && getIntent().getBooleanExtra(EXTRA_OPEN_BARCODE, false)) {
+            pendingAutoOpenBarcode = true;
+            getIntent().removeExtra(EXTRA_OPEN_BARCODE);
+        }
         handleIntentAndInit(getIntent(), restoredMode);
     }
 
@@ -191,7 +202,17 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
         if (btnSubmitFood != null) {
             btnSubmitFood.setEnabled(true);
         }
+        if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_BARCODE, false)) {
+            pendingAutoOpenBarcode = true;
+            intent.removeExtra(EXTRA_OPEN_BARCODE);
+        }
         handleIntentAndInit(intent, null);
+    }
+
+    @Override
+    protected void onPause() {
+        BentoUiKit.hideKeyboard(this, getCurrentFocus());
+        super.onPause();
     }
 
     @Override
@@ -218,22 +239,32 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
         String requestedMode = restoredMode != null
                 ? restoredMode
                 : (intent != null ? intent.getStringExtra(EXTRA_MODE) : null);
-        mode = MODE_WATER.equals(requestedMode) ? MODE_WATER : MODE_FOOD;
+        mode = pendingAutoOpenBarcode
+                ? MODE_FOOD
+                : (MODE_WATER.equals(requestedMode) ? MODE_WATER : MODE_FOOD);
         db = AppDatabase.getDatabase(this);
 
         configureModeUI();
         loadInitialTotalsAndFrequents();
+
+        if (pendingAutoOpenBarcode) {
+            pendingAutoOpenBarcode = false;
+            BentoUiKit.hideKeyboard(this, getCurrentFocus());
+            barcodeLauncher.launch(new Intent(this, BarcodeScannerActivity.class));
+        }
     }
 
     private void bindViewsAndListeners() {
-        findViewById(R.id.rootBackdrop).setOnClickListener(v -> finish());
+        View rootBackdrop = findViewById(R.id.rootBackdrop);
+        InsetsUtils.applyKeyboardInsets(findViewById(R.id.svQuickAdd));
+        rootBackdrop.setOnClickListener(v -> closeOverlay());
         findViewById(R.id.cardContainer).setBackground(BentoUiKit.cardBg(this, "#11192C", "#263348", 22));
         findViewById(R.id.overviewCard).setBackground(BentoUiKit.cardBg(this, "#172136", "#25344F", 16));
 
         tvQuickTitle = findViewById(R.id.tvQuickTitle);
         TextView btnQuickClose = findViewById(R.id.btnQuickClose);
         btnQuickClose.setBackground(BentoUiKit.cardBg(this, "#1B263B", "#2A3954", 14));
-        btnQuickClose.setOnClickListener(v -> finish());
+        btnQuickClose.setOnClickListener(v -> closeOverlay());
 
         tvTopPrimaryValue = findViewById(R.id.tvTopPrimaryValue);
         tvTopGoalValue = findViewById(R.id.tvTopGoalValue);
@@ -291,6 +322,22 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
 
         etKcalInput = findViewById(R.id.etKcalInput);
         etKcalInput.setBackground(BentoUiKit.cardBg(this, "#172136", "#2A3954", 14));
+        layoutManualMacrosRow = findViewById(R.id.layoutManualMacrosRow);
+        etProteinInput = findViewById(R.id.etProteinInput);
+        etCarbsInput = findViewById(R.id.etCarbsInput);
+        etFatInput = findViewById(R.id.etFatInput);
+
+        etProteinInput.setBackground(BentoUiKit.cardBg(this, "#172136", "#2A3954", 12));
+        etCarbsInput.setBackground(BentoUiKit.cardBg(this, "#172136", "#2A3954", 12));
+        etFatInput.setBackground(BentoUiKit.cardBg(this, "#172136", "#2A3954", 12));
+        etFatInput.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                handleAddFood();
+                return true;
+            }
+            return false;
+        });
+        etKcalInput.setImeOptions(EditorInfo.IME_ACTION_NEXT);
 
         btnSubmitFood = findViewById(R.id.btnSubmitFood);
         btnSubmitFood.setBackground(BentoUiKit.cardBg(this, "#F43F5E", null, 14));
@@ -305,10 +352,10 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
 
         btnAddAnother = findViewById(R.id.btnAddAnother);
         btnAddAnother.setBackground(BentoUiKit.cardBg(this, "#1E293B", "#334155", 13));
-        btnAddAnother.setOnClickListener(v -> resetInputsForAnother());
+        btnAddAnother.setOnClickListener(v -> resetInputsForAnother(true));
 
         btnDone = findViewById(R.id.btnDone);
-        btnDone.setOnClickListener(v -> finish());
+        btnDone.setOnClickListener(v -> closeOverlay());
     }
 
     private void setupWaterSpinner() {
@@ -358,7 +405,7 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
         layoutWaterControls.setVisibility(isWater ? View.VISIBLE : View.GONE);
         layoutFoodControls.setVisibility(isWater ? View.GONE : View.VISIBLE);
         hsvFrequentRow.setVisibility(View.GONE);
-        resetInputsForAnother();
+        resetInputsForAnother(false);
 
         if (isWater) {
             if (etFoodInput != null) etFoodInput.clearFocus();
@@ -371,6 +418,15 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
                     & WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST;
             getWindow().setSoftInputMode(
                     WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | adjustFlags);
+            WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+                    .hide(WindowInsetsCompat.Type.ime());
+        } else {
+            int adjustFlags = getWindow().getAttributes().softInputMode
+                    & WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST;
+            int stateFlag = pendingAutoOpenBarcode
+                    ? WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                    : WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED;
+            getWindow().setSoftInputMode(stateFlag | adjustFlags);
         }
 
         layoutLiveDetailSection.setVisibility(View.GONE);
@@ -465,6 +521,14 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
         etCustomAmount.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etCustomAmount.setHint(unit);
         etCustomAmount.setSelectAllOnFocus(true);
+        etCustomAmount.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        etCustomAmount.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                BentoUiKit.hideKeyboard(this, etCustomAmount);
+                return true;
+            }
+            return false;
+        });
         etCustomAmount.setPadding(BentoUiKit.dp(this, 4), 0, BentoUiKit.dp(this, 4), 0);
         etCustomAmount.setBackground(BentoUiKit.cardBg(this, "#172136", "#38BDF8", 10));
         etCustomAmount.setText(formatAmountText(activeCustomGrams));
@@ -642,7 +706,7 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
                     ViewGroup.LayoutParams.WRAP_CONTENT, BentoUiKit.dp(this, 48));
             lp.rightMargin = BentoUiKit.dp(this, 6);
             chip.setOnClickListener(v -> {
-                resetInputsForAnother();
+                resetInputsForAnother(false);
                 commitFoodEntry(item.title, item.calories, item.protein, item.carbs, item.fat);
             });
             layoutFrequentRow.addView(chip, lp);
@@ -655,12 +719,26 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
         }
 
         int manualCal = 0;
-        try {
-            String kStr = etKcalInput.getText().toString().trim();
-            if (!kStr.isEmpty()) manualCal = Integer.parseInt(kStr);
-        } catch (Exception ignored) {}
+        String kStr = etKcalInput.getText().toString().trim();
+        if (!kStr.isEmpty()) {
+            try {
+                manualCal = Integer.parseInt(kStr);
+            } catch (NumberFormatException e) {
+                manualCal = -1;
+            }
+            if (manualCal <= 0 || manualCal > 10000) {
+                tvInlineFeedback.setTextColor(Color.parseColor("#FBBF24"));
+                tvInlineFeedback.setText(getString(R.string.invalid_calorie_range_error));
+                tvInlineFeedback.setVisibility(View.VISIBLE);
+                etKcalInput.requestFocus();
+                return;
+            }
+        }
 
-        // Barkod veya listeden ürün seçildiyse alttaki ana buton da doğrudan güncel gramajla kaydeder
+        double manualProt = parseMacroInput(etProteinInput);
+        double manualCarbs = parseMacroInput(etCarbsInput);
+        double manualFat = parseMacroInput(etFatInput);
+
         if (activeSelectedFood != null) {
             String unit = activeSelectedFood.servingLabel != null
                     && activeSelectedFood.servingLabel.toLowerCase(Locale.ROOT).contains("ml") ? "ml" : "g";
@@ -675,7 +753,10 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
 
             String titleWithPortion = scaled.displayName + " (" + scaled.portionSummary + ")";
             if (manualCal > 0) {
-                commitFoodEntry(titleWithPortion, manualCal, 0.0, 0.0, 0.0);
+                double p = hasText(etProteinInput) ? manualProt : scaled.calculatedProtein;
+                double cb = hasText(etCarbsInput) ? manualCarbs : scaled.calculatedCarbs;
+                double ft = hasText(etFatInput) ? manualFat : scaled.calculatedFat;
+                commitFoodEntry(titleWithPortion, manualCal, p, cb, ft);
             } else {
                 commitFoodEntry(titleWithPortion, scaled.calculatedCalories,
                         scaled.calculatedProtein, scaled.calculatedCarbs, scaled.calculatedFat);
@@ -695,7 +776,7 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
 
         if (manualCal > 0) {
             tvInlineFeedback.setVisibility(View.GONE);
-            commitFoodEntry(foodText, manualCal, 0.0, 0.0, 0.0);
+            commitFoodEntry(foodText, manualCal, manualProt, manualCarbs, manualFat);
             return;
         }
 
@@ -832,7 +913,7 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
             SoundHelper.playCategorySound(appContext, (prevCal < calGoal && snapCal >= calGoal) ? "GOAL_REACHED" : "MEAL");
             String notifSummary = getString(R.string.quick_notif_macro_format,
                     finalCal, Math.round(finalProt), Math.round(finalCarbs), Math.round(finalFat));
-            NotificationHelper.sendLogNotification(appContext, displayTitle, notifSummary);
+            NotificationHelper.sendLogNotification(appContext, "MEAL", displayTitle, notifSummary);
 
             JestraWidgetProvider.setUndoVisible(appContext, true);
             JestraWidgetProvider.refreshAllWidgets(appContext);
@@ -879,7 +960,7 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
             }
 
             SoundHelper.playCategorySound(appContext, (prevWater < waterGoal && snapWater >= waterGoal) ? "GOAL_REACHED" : "WATER");
-            NotificationHelper.sendLogNotification(appContext,
+            NotificationHelper.sendLogNotification(appContext, "WATER",
                     getString(R.string.widget_notif_water_title),
                     getString(R.string.widget_notif_water_msg, addMl));
 
@@ -971,8 +1052,11 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
 
             TextView tvItemMeta = "WATER".equals(item.category)
                     ? BentoUiKit.label(this, "+" + item.waterMl + " ml", "#22D3EE", 12, true)
-                    : BentoUiKit.label(this, String.format(Locale.US, "+%d kcal \u2022 Protein: %dg",
-                    item.calories, Math.round(item.protein)), "#FB7185", 12, true);
+                    : BentoUiKit.label(this,
+                    getString(R.string.quick_session_macro_format,
+                            item.calories, Math.round(item.protein),
+                            Math.round(item.carbs), Math.round(item.fat)),
+                    "#FB7185", 12, true);
             row.addView(tvItemMeta);
 
             final TextView btnRemove = BentoUiKit.label(this, "\u21BA", "#94A3B8", 16, false);
@@ -1043,22 +1127,48 @@ public class WidgetQuickAddActivity extends AppCompatActivity {
         });
     }
 
-    private void resetInputsForAnother() {
+    private void resetInputsForAnother(boolean requestFocus) {
         searchGeneration.incrementAndGet();
         activeSelectedFood = null;
         if (etFoodInput != null) {
             etFoodInput.setText("");
-            if (!MODE_WATER.equals(mode)) {
+            if (requestFocus && !MODE_WATER.equals(mode)) {
                 etFoodInput.requestFocus();
             }
         }
         if (etKcalInput != null) etKcalInput.setText("");
+        if (etProteinInput != null) etProteinInput.setText("");
+        if (etCarbsInput != null) etCarbsInput.setText("");
+        if (etFatInput != null) etFatInput.setText("");
         if (layoutPortionAdjuster != null) layoutPortionAdjuster.setVisibility(View.GONE);
         if (layoutApiCandidates != null) {
             layoutApiCandidates.setVisibility(View.GONE);
             layoutApiCandidates.removeAllViews();
         }
         if (tvInlineFeedback != null) tvInlineFeedback.setVisibility(View.GONE);
+    }
+
+    private void closeOverlay() {
+        BentoUiKit.hideKeyboard(this, getCurrentFocus());
+        finish();
+    }
+
+    private double parseMacroInput(EditText et) {
+        if (et == null) return 0.0;
+        String raw = et.getText().toString().trim().replace(',', '.');
+        if (raw.isEmpty()) return 0.0;
+        try {
+            double val = Double.parseDouble(raw);
+            if (val < 0.0) return 0.0;
+            if (val > 1000.0) return 1000.0;
+            return Math.round(val * 10.0) / 10.0;
+        } catch (NumberFormatException ignored) {
+            return 0.0;
+        }
+    }
+
+    private boolean hasText(EditText et) {
+        return et != null && !et.getText().toString().trim().isEmpty();
     }
 
 }

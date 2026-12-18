@@ -6,7 +6,6 @@ import android.database.sqlite.SQLiteConstraintException;
 import android.os.Bundle;
 import android.util.Patterns;
 import android.view.View;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
@@ -23,6 +22,7 @@ import com.example.jestra.R;
 import com.example.jestra.data.AppDatabase;
 import com.example.jestra.data.SessionManager;
 import com.example.jestra.data.User;
+import com.example.jestra.util.BentoUiKit;
 import com.example.jestra.util.InsetsUtils;
 import com.example.jestra.util.JestraUtils;
 import com.example.jestra.util.NutritionCalculator;
@@ -177,20 +177,6 @@ public class RegisterActivity extends AppCompatActivity {
             }
         });
 
-        spGoalType.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
-                if (pos == 1 && !etWeight.getText().toString().trim().isEmpty()
-                        && etTargetWeight.getText().toString().trim().isEmpty()) {
-                    etTargetWeight.setText(etWeight.getText().toString().trim());
-                }
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-            }
-        });
-
         findViewById(R.id.btnCalculatePlan).setOnClickListener(v -> runScientificCalculation());
         findViewById(R.id.btnRegister).setOnClickListener(v -> attemptRegister());
         findViewById(R.id.tvBackToLogin).setOnClickListener(v -> finish());
@@ -216,6 +202,7 @@ public class RegisterActivity extends AppCompatActivity {
                 etHeight.setText(String.format(Locale.US, "%.1f", converted));
             }
         }
+
         String wStr = etWeight.getText().toString().trim();
         if (!wStr.isEmpty()) {
             float w = JestraUtils.parseFloatOr(wStr, 0f);
@@ -224,6 +211,7 @@ public class RegisterActivity extends AppCompatActivity {
                 etWeight.setText(String.format(Locale.US, "%.1f", converted));
             }
         }
+
         String twStr = etTargetWeight.getText().toString().trim();
         if (!twStr.isEmpty()) {
             float tw = JestraUtils.parseFloatOr(twStr, 0f);
@@ -322,16 +310,24 @@ public class RegisterActivity extends AppCompatActivity {
         }
 
         String rawTargetStr = etTargetWeight.getText().toString().trim();
-        if (!rawTargetStr.isEmpty()) {
-            Float targetInput = JestraUtils.parseStrictFloat(rawTargetStr);
-            float targetKgValue = targetInput == null ? -1f
-                    : (isImperial ? targetInput * 0.45359237f : targetInput);
-            if (targetInput == null || targetKgValue < MIN_WEIGHT_KG || targetKgValue > MAX_WEIGHT_KG) {
-                etTargetWeight.setError(getString(R.string.invalid_weight_error));
-                etTargetWeight.requestFocus();
-                Toast.makeText(this, getString(R.string.invalid_weight_error), Toast.LENGTH_SHORT).show();
-                return;
-            }
+        if (rawTargetStr.isEmpty()) {
+            String msg = getString(R.string.target_weight_required_error);
+            etTargetWeight.setError(msg);
+            etTargetWeight.requestFocus();
+            isPlanFeedbackWarning = true;
+            tvPlanFeedback.setText(msg);
+            tvPlanFeedback.setTextColor(ContextCompat.getColor(this, R.color.jestra_danger));
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Float targetInput = JestraUtils.parseStrictFloat(rawTargetStr);
+        float targetKgValue = targetInput == null ? -1f
+                : (isImperial ? targetInput * 0.45359237f : targetInput);
+        if (targetInput == null || targetKgValue < MIN_WEIGHT_KG || targetKgValue > MAX_WEIGHT_KG) {
+            etTargetWeight.setError(getString(R.string.invalid_weight_error));
+            etTargetWeight.requestFocus();
+            Toast.makeText(this, getString(R.string.invalid_weight_error), Toast.LENGTH_SHORT).show();
+            return;
         }
 
         NutritionCalculator.PlanResult res = buildCurrentReference();
@@ -414,21 +410,23 @@ public class RegisterActivity extends AppCompatActivity {
         final float weightKg = weightKgValue;
 
         String rawTargetStr = etTargetWeight.getText().toString().trim();
-        float targetKg;
         if (rawTargetStr.isEmpty()) {
-            targetKg = weightKg;
-        } else {
-            Float targetInput = JestraUtils.parseStrictFloat(rawTargetStr);
-            float parsedTargetKg = targetInput == null ? -1f
-                    : (isImperial ? targetInput * 0.45359237f : targetInput);
-            if (targetInput == null || parsedTargetKg < MIN_WEIGHT_KG || parsedTargetKg > MAX_WEIGHT_KG) {
-                etTargetWeight.setError(getString(R.string.invalid_weight_error));
-                etTargetWeight.requestFocus();
-                Toast.makeText(this, getString(R.string.invalid_weight_error), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            targetKg = parsedTargetKg;
+            String msg = getString(R.string.target_weight_required_error);
+            etTargetWeight.setError(msg);
+            etTargetWeight.requestFocus();
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+            return;
         }
+        Float targetInput = JestraUtils.parseStrictFloat(rawTargetStr);
+        float parsedTargetKg = targetInput == null ? -1f
+                : (isImperial ? targetInput * 0.45359237f : targetInput);
+        if (targetInput == null || parsedTargetKg < MIN_WEIGHT_KG || parsedTargetKg > MAX_WEIGHT_KG) {
+            etTargetWeight.setError(getString(R.string.invalid_weight_error));
+            etTargetWeight.requestFocus();
+            Toast.makeText(this, getString(R.string.invalid_weight_error), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        float targetKg = parsedTargetKg;
 
         String gender = spGender.getSelectedItemPosition() == 1 ? "FEMALE" : "MALE";
         String goal = spGoalType.getSelectedItemPosition() == 0
@@ -541,12 +539,6 @@ public class RegisterActivity extends AppCompatActivity {
     }
 
     private void hideKeyboard() {
-        View view = getCurrentFocus();
-        if (view != null) {
-            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm != null) {
-                imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
-            }
-        }
+        BentoUiKit.hideKeyboard(this, getCurrentFocus());
     }
 }

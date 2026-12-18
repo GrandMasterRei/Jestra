@@ -286,4 +286,13 @@
     <string name="invalid_calorie_goal_error">Kalori hedefi 800 ile 15000 kcal arasında olmalı</string>
     <string name="invalid_protein_goal_error">Protein hedefi 1 ile 1000 g arasında olmalı</string>
     <string name="invalid_water_goal_error">Su hedefi 500 ile 15000 ml arasında olmalı</string>
+    <!-- Doğrulama & Manuel Makro Alanları -->
+    <string name="current_weight_required_error">Lütfen mevcut kilonuzu girin.</string>
+    <string name="target_weight_required_error">Lütfen hedef kilonuzu girin.</string>
+    <string name="carbs_hint">Karb (g)</string>
+    <string name="fat_hint">Yağ (g)</string>
+    <string name="total_carbs_hint">Toplam karbonhidrat (g, isteğe bağlı)</string>
+    <string name="total_fat_hint">Toplam yağ (g, isteğe bağlı)</string>
+    <string name="invalid_calorie_range_error">Kalori 1-10000 arasında olmalı.</string>
+    <string name="quick_session_macro_format">+%1$d kcal • P:%2$dg K:%3$dg Y:%4$dg</string>
 </resources>

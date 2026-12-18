@@ -1,6 +1,7 @@
 package com.example.jestra.ui;
 
 import android.Manifest;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -8,9 +9,12 @@ import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -20,10 +24,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.content.ContextCompat;
-import androidx.core.graphics.Insets;
 import androidx.core.os.LocaleListCompat;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.example.jestra.R;
 import com.example.jestra.data.AppDatabase;
@@ -32,6 +33,7 @@ import com.example.jestra.data.User;
 import com.example.jestra.service.ReminderReceiver;
 import com.example.jestra.service.SoundHelper;
 import com.example.jestra.util.BentoUiKit;
+import com.example.jestra.util.InsetsUtils;
 import com.example.jestra.util.JestraUtils;
 import com.example.jestra.util.NutritionCalculator;
 import com.example.jestra.widget.JestraWidgetProvider;
@@ -82,14 +84,7 @@ public class SettingsActivity extends AppCompatActivity {
         }
 
         setContentView(R.layout.activity_settings);
-
-        View root = findViewById(android.R.id.content);
-        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
-            Insets bars = insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return insets;
-        });
+        InsetsUtils.applyKeyboardInsets(findViewById(android.R.id.content));
 
         db = AppDatabase.getDatabase(this);
 
@@ -204,169 +199,258 @@ public class SettingsActivity extends AppCompatActivity {
         User userSnapshot = currentUser;
         if (userSnapshot == null) return;
 
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
         EditText etWeight = BentoUiKit.createDialogInput(
                 this, getString(R.string.weight_kg_hint),
                 InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 6, false);
-        etWeight.setText(String.valueOf(userSnapshot.weightKg > 0 ? userSnapshot.weightKg : 70f));
+        etWeight.setMaxLines(1);
+        etWeight.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+        if (userSnapshot.weightKg > 0) {
+            etWeight.setText(String.valueOf(userSnapshot.weightKg));
+        }
         layout.addView(etWeight);
 
         EditText etTargetWeight = BentoUiKit.createDialogInput(
                 this, getString(R.string.target_kg_hint),
                 InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 6, true);
-        etTargetWeight.setText(String.valueOf(userSnapshot.targetWeightKg > 0 ? userSnapshot.targetWeightKg : 70f));
+        etTargetWeight.setMaxLines(1);
+        etTargetWeight.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+        if (userSnapshot.targetWeightKg > 0) {
+            etTargetWeight.setText(String.valueOf(userSnapshot.targetWeightKg));
+        }
         layout.addView(etTargetWeight);
 
         EditText etFat = BentoUiKit.createDialogInput(
                 this, getString(R.string.settings_fat_waist_hint),
                 InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 5, true);
-        if (userSnapshot.bodyFatPercent > 0) etFat.setText(String.valueOf(userSnapshot.bodyFatPercent));
+        etFat.setMaxLines(1);
+        etFat.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+        if (userSnapshot.bodyFatPercent > 0) {
+            etFat.setText(String.valueOf(userSnapshot.bodyFatPercent));
+        }
         layout.addView(etFat);
 
         EditText etWaist = BentoUiKit.createDialogInput(
                 this, getString(R.string.settings_waist_hint),
                 InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, 5, true);
-        if (userSnapshot.waistCm > 0) etWaist.setText(String.valueOf(userSnapshot.waistCm));
+        etWaist.setMaxLines(1);
+        etWaist.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        if (userSnapshot.waistCm > 0) {
+            etWaist.setText(String.valueOf(userSnapshot.waistCm));
+        }
         layout.addView(etWaist);
 
-        BentoUiKit.darkDialogBuilder(this)
+        scroll.addView(layout);
+
+        AlertDialog dialog = BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.body_metrics_header))
-                .setView(layout)
-                .setPositiveButton(getString(R.string.settings_recalc_save_btn), (d, w) -> {
-                    BentoUiKit.hideKeyboard(this, etWaist);
+                .setView(scroll)
+                .setPositiveButton(getString(R.string.settings_recalc_save_btn), null)
+                .setNegativeButton(getString(R.string.cancel), (d, w) ->
+                        BentoUiKit.hideKeyboard(this, layout))
+                .setOnCancelListener(d ->
+                        BentoUiKit.hideKeyboard(this, layout))
+                .create();
 
-                    String rawWeight = etWeight.getText().toString().trim();
-                    Float parsedWeight = rawWeight.isEmpty() ? 70f : JestraUtils.parseStrictFloat(rawWeight);
+        etWaist.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                return true;
+            }
+            return false;
+        });
 
-                    String rawTarget = etTargetWeight.getText().toString().trim();
-                    Float parsedTarget = rawTarget.isEmpty()
-                            ? (parsedWeight != null ? parsedWeight : 70f)
-                            : JestraUtils.parseStrictFloat(rawTarget);
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String rawWeight = etWeight.getText().toString().trim();
+            if (rawWeight.isEmpty()) {
+                String msg = getString(R.string.current_weight_required_error);
+                etWeight.setError(msg);
+                etWeight.requestFocus();
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Float parsedWeight = JestraUtils.parseStrictFloat(rawWeight);
+            if (parsedWeight == null || parsedWeight < 30f || parsedWeight > 300f) {
+                String msg = getString(R.string.invalid_weight_error);
+                etWeight.setError(msg);
+                etWeight.requestFocus();
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+                return;
+            }
 
-                    if (parsedWeight == null || parsedTarget == null
-                            || parsedWeight < 30f || parsedWeight > 300f
-                            || parsedTarget < 30f || parsedTarget > 300f) {
-                        Toast.makeText(this, getString(R.string.invalid_weight_error), Toast.LENGTH_SHORT).show();
-                        return;
-                    }
+            String rawTarget = etTargetWeight.getText().toString().trim();
+            if (rawTarget.isEmpty()) {
+                String msg = getString(R.string.target_weight_required_error);
+                etTargetWeight.setError(msg);
+                etTargetWeight.requestFocus();
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Float parsedTarget = JestraUtils.parseStrictFloat(rawTarget);
+            if (parsedTarget == null || parsedTarget < 30f || parsedTarget > 300f) {
+                String msg = getString(R.string.invalid_weight_error);
+                etTargetWeight.setError(msg);
+                etTargetWeight.requestFocus();
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+                return;
+            }
 
-                    String rawFat = etFat.getText().toString().trim();
-                    Float parsedFat = rawFat.isEmpty() ? 0f : JestraUtils.parseStrictFloat(rawFat);
-                    float fat = (parsedFat != null && parsedFat >= 0f && parsedFat <= 70f) ? parsedFat : 0f;
+            View focusTarget = dialog.getCurrentFocus() != null ? dialog.getCurrentFocus() : layout;
+            BentoUiKit.hideKeyboard(this, focusTarget);
+            dialog.dismiss();
 
-                    String rawWaist = etWaist.getText().toString().trim();
-                    Float parsedWaist = rawWaist.isEmpty() ? 0f : JestraUtils.parseStrictFloat(rawWaist);
-                    float waist = (parsedWaist != null && parsedWaist >= 0f && parsedWaist <= 250f) ? parsedWaist : 0f;
+            String rawFat = etFat.getText().toString().trim();
+            Float parsedFat = rawFat.isEmpty() ? 0f : JestraUtils.parseStrictFloat(rawFat);
+            float fat = (parsedFat != null && parsedFat >= 0f && parsedFat <= 70f) ? parsedFat : 0f;
 
-                    float weight = parsedWeight;
-                    float targetW = parsedTarget;
-                    int height = userSnapshot.heightCm > 0 ? userSnapshot.heightCm : 175;
-                    int age = userSnapshot.age > 0 ? userSnapshot.age : 25;
-                    String gender = userSnapshot.gender != null ? userSnapshot.gender : "MALE";
-                    String goal = targetW <= weight - 0.5f ? "LOSE"
-                            : (targetW >= weight + 0.5f ? "GAIN" : "MAINTAIN");
+            String rawWaist = etWaist.getText().toString().trim();
+            Float parsedWaist = rawWaist.isEmpty() ? 0f : JestraUtils.parseStrictFloat(rawWaist);
+            float waist = (parsedWaist != null && parsedWaist >= 0f && parsedWaist <= 250f) ? parsedWaist : 0f;
 
-                    NutritionCalculator.PlanResult res = NutritionCalculator.calculate(
-                            this, gender, age, height, weight, targetW, 1, goal);
+            float weight = parsedWeight;
+            float targetW = parsedTarget;
+            int height = userSnapshot.heightCm > 0 ? userSnapshot.heightCm : 175;
+            int age = userSnapshot.age > 0 ? userSnapshot.age : 25;
+            String gender = userSnapshot.gender != null ? userSnapshot.gender : "MALE";
+            String goal = targetW <= weight - 0.5f ? "LOSE"
+                    : (targetW >= weight + 0.5f ? "GAIN" : "MAINTAIN");
 
-                    userSnapshot.weightKg = weight;
-                    userSnapshot.targetWeightKg = targetW;
-                    userSnapshot.bodyFatPercent = fat;
-                    userSnapshot.waistCm = waist;
-                    userSnapshot.goalType = goal;
-                    userSnapshot.dailyCalorieGoal = res.recommendedCalories;
-                    userSnapshot.dailyProteinGoal = res.recommendedProtein;
-                    userSnapshot.dailyWaterGoalMl = res.recommendedWaterMl;
+            NutritionCalculator.PlanResult res = NutritionCalculator.calculate(
+                    this, gender, age, height, weight, targetW, 1, goal);
 
-                    final Context appContext = getApplicationContext();
-                    AppDatabase.databaseWriteExecutor.execute(() -> {
-                        db.appDao().updateUser(userSnapshot);
-                        JestraWidgetProvider.refreshAllWidgets(appContext);
-                        runOnUiThread(() -> {
-                            if (isFinishing() || isDestroyed()) return;
-                            loadUserGoals();
-                            Toast.makeText(this, res.statusMessage, Toast.LENGTH_LONG).show();
-                        });
-                    });
-                })
-                .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etWaist))
-                .show();
+            userSnapshot.weightKg = weight;
+            userSnapshot.targetWeightKg = targetW;
+            userSnapshot.bodyFatPercent = fat;
+            userSnapshot.waistCm = waist;
+            userSnapshot.goalType = goal;
+            userSnapshot.dailyCalorieGoal = res.recommendedCalories;
+            userSnapshot.dailyProteinGoal = res.recommendedProtein;
+            userSnapshot.dailyWaterGoalMl = res.recommendedWaterMl;
+
+            final Context appContext = getApplicationContext();
+            AppDatabase.databaseWriteExecutor.execute(() -> {
+                db.appDao().updateUser(userSnapshot);
+                JestraWidgetProvider.refreshAllWidgets(appContext);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    loadUserGoals();
+                    Toast.makeText(this, res.statusMessage, Toast.LENGTH_LONG).show();
+                });
+            });
+        }));
+
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
     }
 
     private void showEditGoalsDialog() {
         User userSnapshot = currentUser;
         if (userSnapshot == null) return;
 
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         LinearLayout layout = BentoUiKit.createDialogContainer(this);
 
         EditText etCal = BentoUiKit.createDialogInput(
                 this, getString(R.string.calorie_target_label), InputType.TYPE_CLASS_NUMBER, 5, false);
+        etCal.setMaxLines(1);
+        etCal.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         etCal.setText(String.valueOf(userSnapshot.dailyCalorieGoal));
         layout.addView(etCal);
 
         EditText etProt = BentoUiKit.createDialogInput(
                 this, getString(R.string.protein_target_label), InputType.TYPE_CLASS_NUMBER, 4, true);
+        etProt.setMaxLines(1);
+        etProt.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         etProt.setText(String.valueOf(userSnapshot.dailyProteinGoal));
         layout.addView(etProt);
 
         EditText etWater = BentoUiKit.createDialogInput(
                 this, getString(R.string.water_target_label), InputType.TYPE_CLASS_NUMBER, 5, true);
+        etWater.setMaxLines(1);
+        etWater.setImeOptions(EditorInfo.IME_ACTION_DONE);
         etWater.setText(String.valueOf(userSnapshot.dailyWaterGoalMl));
         layout.addView(etWater);
 
-        BentoUiKit.darkDialogBuilder(this)
+        scroll.addView(layout);
+
+        AlertDialog dialog = BentoUiKit.darkDialogBuilder(this)
                 .setTitle(getString(R.string.daily_targets_card))
-                .setView(layout)
-                .setPositiveButton(getString(R.string.save), (d, w) -> {
-                    BentoUiKit.hideKeyboard(this, etWater);
+                .setView(scroll)
+                .setPositiveButton(getString(R.string.save), null)
+                .setNegativeButton(getString(R.string.cancel), (d, w) ->
+                        BentoUiKit.hideKeyboard(this, layout))
+                .setOnCancelListener(d ->
+                        BentoUiKit.hideKeyboard(this, layout))
+                .create();
 
-                    Integer parsedCal = JestraUtils.parseStrictInt(etCal.getText().toString());
-                    Integer parsedProt = JestraUtils.parseStrictInt(etProt.getText().toString());
-                    Integer parsedWater = JestraUtils.parseStrictInt(etWater.getText().toString());
+        etWater.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                return true;
+            }
+            return false;
+        });
 
-                    if (parsedCal == null || parsedCal <= 0 || parsedCal > 15000
-                            || parsedProt == null || parsedProt <= 0 || parsedProt > 1000
-                            || parsedWater == null || parsedWater <= 0 || parsedWater > 15000) {
-                        Toast.makeText(this, getString(R.string.values_gt_zero_toast), Toast.LENGTH_SHORT).show();
-                        return;
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            Integer parsedCal = JestraUtils.parseStrictInt(etCal.getText().toString());
+            Integer parsedProt = JestraUtils.parseStrictInt(etProt.getText().toString());
+            Integer parsedWater = JestraUtils.parseStrictInt(etWater.getText().toString());
+
+            if (parsedCal == null || parsedCal <= 0 || parsedCal > 15000
+                    || parsedProt == null || parsedProt <= 0 || parsedProt > 1000
+                    || parsedWater == null || parsedWater <= 0 || parsedWater > 15000) {
+                Toast.makeText(this, getString(R.string.values_gt_zero_toast), Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            View focusTarget = dialog.getCurrentFocus() != null ? dialog.getCurrentFocus() : layout;
+            BentoUiKit.hideKeyboard(this, focusTarget);
+            dialog.dismiss();
+
+            int cal = parsedCal;
+            int prot = parsedProt;
+            int water = parsedWater;
+
+            float weight = userSnapshot.weightKg > 0 ? userSnapshot.weightKg : 70f;
+            float targetW = userSnapshot.targetWeightKg > 0 ? userSnapshot.targetWeightKg : weight;
+            int height = userSnapshot.heightCm > 0 ? userSnapshot.heightCm : 175;
+            int age = userSnapshot.age > 0 ? userSnapshot.age : 25;
+            String gender = userSnapshot.gender != null ? userSnapshot.gender : "MALE";
+            String goal = userSnapshot.goalType != null ? userSnapshot.goalType : "MAINTAIN";
+
+            NutritionCalculator.PlanResult ref = NutritionCalculator.calculate(
+                    this, gender, age, height, weight, targetW, 1, goal);
+            NutritionCalculator.CustomEvalResult eval =
+                    NutritionCalculator.evaluateCustomPlan(this, ref, weight, cal, water);
+
+            userSnapshot.dailyCalorieGoal = cal;
+            userSnapshot.dailyProteinGoal = prot;
+            userSnapshot.dailyWaterGoalMl = water;
+
+            final Context appContext = getApplicationContext();
+            AppDatabase.databaseWriteExecutor.execute(() -> {
+                db.appDao().updateUser(userSnapshot);
+                JestraWidgetProvider.refreshAllWidgets(appContext);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    loadUserGoals();
+                    if (eval.isWarning) {
+                        Toast.makeText(this, eval.message, Toast.LENGTH_LONG).show();
                     }
+                });
+            });
+        }));
 
-                    int cal = parsedCal;
-                    int prot = parsedProt;
-                    int water = parsedWater;
-
-                    float weight = userSnapshot.weightKg > 0 ? userSnapshot.weightKg : 70f;
-                    float targetW = userSnapshot.targetWeightKg > 0 ? userSnapshot.targetWeightKg : weight;
-                    int height = userSnapshot.heightCm > 0 ? userSnapshot.heightCm : 175;
-                    int age = userSnapshot.age > 0 ? userSnapshot.age : 25;
-                    String gender = userSnapshot.gender != null ? userSnapshot.gender : "MALE";
-                    String goal = userSnapshot.goalType != null ? userSnapshot.goalType : "MAINTAIN";
-
-                    NutritionCalculator.PlanResult ref = NutritionCalculator.calculate(
-                            this, gender, age, height, weight, targetW, 1, goal);
-                    NutritionCalculator.CustomEvalResult eval =
-                            NutritionCalculator.evaluateCustomPlan(this, ref, weight, cal, water);
-
-                    userSnapshot.dailyCalorieGoal = cal;
-                    userSnapshot.dailyProteinGoal = prot;
-                    userSnapshot.dailyWaterGoalMl = water;
-
-                    final Context appContext = getApplicationContext();
-                    AppDatabase.databaseWriteExecutor.execute(() -> {
-                        db.appDao().updateUser(userSnapshot);
-                        JestraWidgetProvider.refreshAllWidgets(appContext);
-                        runOnUiThread(() -> {
-                            if (isFinishing() || isDestroyed()) return;
-                            loadUserGoals();
-                            if (eval.isWarning) {
-                                Toast.makeText(this, eval.message, Toast.LENGTH_LONG).show();
-                            }
-                        });
-                    });
-                })
-                .setNegativeButton(getString(R.string.cancel), (d, w) -> BentoUiKit.hideKeyboard(this, etWater))
-                .show();
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
     }
 
     private void updateSoundUI() {

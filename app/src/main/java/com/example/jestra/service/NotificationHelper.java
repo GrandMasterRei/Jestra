@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
@@ -18,14 +19,14 @@ import com.example.jestra.ui.MainActivity;
 
 public class NotificationHelper {
 
-    // Yeni kanal kimliği: Android'in eski sesli kanal önbelleğini sıfırlar
     private static final String CHANNEL_ID = "jestra_silent_log_channel_v2";
     private static final String REMINDER_CHANNEL_ID = "jestra_reminder_channel_v1";
 
-    private static final int NOTIF_ID_DEFAULT = 301;
-    private static final int NOTIF_ID_WATER = 302;
-    private static final int NOTIF_ID_MEAL = 303;
-    private static final int NOTIF_ID_UNDO = 304;
+    private static final String PREF_NOTIF = "jestra_notif_state";
+    private static final String KEY_NEXT_LOG_NOTIF_ID = "next_log_notif_id";
+    private static final int LOG_NOTIF_ID_MIN = 1000;
+    private static final int LOG_NOTIF_ID_MAX = 50000;
+
     private static final int NOTIF_ID_REMINDER = 401;
 
     public static void sendLogNotification(Context context, String title, String message) {
@@ -54,7 +55,7 @@ public class NotificationHelper {
             return;
         }
 
-        int notifId = getNotificationIdForCategory(category);
+        int notifId = nextLogNotificationId(context);
         Intent intent = new Intent(context, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pendingIntent = PendingIntent.getActivity(
@@ -112,30 +113,20 @@ public class NotificationHelper {
                 .notify(NOTIF_ID_REMINDER, builder.build());
     }
 
+    private static synchronized int nextLogNotificationId(Context context) {
+        SharedPreferences prefs = context.getApplicationContext()
+                .getSharedPreferences(PREF_NOTIF, Context.MODE_PRIVATE);
+        int current = prefs.getInt(KEY_NEXT_LOG_NOTIF_ID, LOG_NOTIF_ID_MIN);
+        int next = (current >= LOG_NOTIF_ID_MAX) ? LOG_NOTIF_ID_MIN : current + 1;
+        prefs.edit().putInt(KEY_NEXT_LOG_NOTIF_ID, next).apply();
+        return current;
+    }
+
     private static boolean hasNotificationPermission(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             return ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                     == PackageManager.PERMISSION_GRANTED;
         }
         return true;
-    }
-
-    private static int getNotificationIdForCategory(String category) {
-        if (category == null) {
-            return NOTIF_ID_DEFAULT;
-        }
-        switch (category.toUpperCase(java.util.Locale.ROOT)) {
-            case "WATER":
-                return NOTIF_ID_WATER;
-            case "MEAL":
-            case "FOOD":
-                return NOTIF_ID_MEAL;
-            case "UNDO":
-                return NOTIF_ID_UNDO;
-            case "REMINDER":
-                return NOTIF_ID_REMINDER;
-            default:
-                return NOTIF_ID_DEFAULT;
-        }
     }
 }

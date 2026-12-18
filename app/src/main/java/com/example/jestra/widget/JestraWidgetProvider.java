@@ -44,6 +44,7 @@ public class JestraWidgetProvider extends AppWidgetProvider {
     public static final String ACTION_ADD_WATER = "com.example.jestra.widget.ACTION_ADD_WATER";
     public static final String ACTION_LOG_MEAL = "com.example.jestra.widget.ACTION_LOG_MEAL";
     public static final String ACTION_UNDO_LAST = "com.example.jestra.widget.ACTION_UNDO_LAST";
+    public static final String ACTION_OPEN_BARCODE = "com.example.jestra.widget.ACTION_OPEN_BARCODE";
 
     private static final String PREF_WIDGET = "jestra_widget_state";
     private static final String KEY_SHOW_UNDO = "show_undo";
@@ -171,7 +172,7 @@ public class JestraWidgetProvider extends AppWidgetProvider {
                     setUndoVisible(context, true);
                     boolean reachedWaterGoal = prevWater < waterGoal && (prevWater + waterMl) >= waterGoal;
                     SoundHelper.playCategorySound(context, reachedWaterGoal ? "GOAL_REACHED" : "WATER");
-                    NotificationHelper.sendLogNotification(context,
+                    NotificationHelper.sendLogNotification(context, "WATER",
                             locContext.getString(R.string.widget_notif_water_title),
                             locContext.getString(R.string.widget_notif_water_msg, waterMl));
 
@@ -199,12 +200,9 @@ public class JestraWidgetProvider extends AppWidgetProvider {
                         setUndoVisible(context, true);
                         boolean reachedCalGoal = prevCal < calGoal && (prevCal + nextMeal.totalCalories) >= calGoal;
                         SoundHelper.playCategorySound(context, reachedCalGoal ? "GOAL_REACHED" : "MEAL");
-                        NotificationHelper.sendLogNotification(context, localizedMeal,
-                                locContext.getString(
-                                        R.string.meal_macro_badge_format,
-                                        nextMeal.totalCalories,
-                                        Math.round(nextMeal.totalProtein)
-                                ));
+                        NotificationHelper.sendLogNotification(context, "MEAL", localizedMeal,
+                                String.format(Locale.US, "%d kcal \u2022 %dg Protein",
+                                        nextMeal.totalCalories, Math.round(nextMeal.totalProtein)));
                     } else {
                         SoundHelper.playUnrecognizedHint(context);
                     }
@@ -224,7 +222,7 @@ public class JestraWidgetProvider extends AppWidgetProvider {
                         if (latest != null) {
                             db.appDao().deleteLogById(latest.id);
                             SoundHelper.playUnrecognizedHint(context);
-                            NotificationHelper.sendLogNotification(context,
+                            NotificationHelper.sendLogNotification(context, "UNDO",
                                     locContext.getString(R.string.widget_notif_undo_title),
                                     locContext.getString(R.string.widget_notif_undo_msg,
                                             safeText(latest.title)));
@@ -293,6 +291,7 @@ public class JestraWidgetProvider extends AppWidgetProvider {
                 views.setTextViewText(R.id.btnWidgetLogin, locContext.getString(R.string.login_button));
 
                 views.setViewVisibility(R.id.tvWidgetNextMeal, View.GONE);
+                views.setViewVisibility(R.id.btnWidgetBarcode, View.GONE);
                 views.setViewVisibility(R.id.btnWidgetUndo, View.GONE);
 
                 views.setViewVisibility(R.id.layoutWidgetLoggedInBody, View.GONE);
@@ -385,6 +384,7 @@ public class JestraWidgetProvider extends AppWidgetProvider {
             views.setTextViewText(R.id.tvWidgetNextMeal, nextMealLabel);
             views.setTextColor(R.id.tvWidgetNextMeal, chipTextColor);
             views.setViewVisibility(R.id.btnWidgetUndo, showUndo ? View.VISIBLE : View.GONE);
+            views.setViewVisibility(R.id.btnWidgetBarcode, View.VISIBLE);
 
             views.setTextViewText(R.id.tvWidgetCalHeader,
                     locContext.getString(R.string.widget_cal_header));
@@ -430,6 +430,16 @@ public class JestraWidgetProvider extends AppWidgetProvider {
 
             views.setOnClickPendingIntent(R.id.btnWidgetWaterQuickDrop,
                     buildActionPendingIntent(baseContext, ACTION_ADD_WATER, 11));
+
+            Intent barcodeIntent = new Intent(baseContext, WidgetQuickAddActivity.class);
+            barcodeIntent.setAction(ACTION_OPEN_BARCODE);
+            barcodeIntent.putExtra(WidgetQuickAddActivity.EXTRA_MODE, WidgetQuickAddActivity.MODE_FOOD);
+            barcodeIntent.putExtra(WidgetQuickAddActivity.EXTRA_OPEN_BARCODE, true);
+            barcodeIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent barcodePending = PendingIntent.getActivity(
+                    baseContext, 17, barcodeIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            views.setOnClickPendingIntent(R.id.btnWidgetBarcode, barcodePending);
 
             if (opensTemplates) {
                 Intent templatesIntent = new Intent(baseContext, TemplatesActivity.class);

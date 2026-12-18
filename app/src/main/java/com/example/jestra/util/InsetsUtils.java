@@ -23,17 +23,29 @@ public final class InsetsUtils {
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
 
-            v.setPadding(
-                    initialLeft + bars.left,
-                    initialTop + bars.top,
-                    initialRight + bars.right,
-                    initialBottom + Math.max(bars.bottom, ime.bottom));
+            int newLeft = initialLeft + bars.left;
+            int newTop = initialTop + bars.top;
+            int newRight = initialRight + bars.right;
+            int newBottom = initialBottom + Math.max(bars.bottom, ime.bottom);
+
+            if (v.getPaddingLeft() != newLeft
+                    || v.getPaddingTop() != newTop
+                    || v.getPaddingRight() != newRight
+                    || v.getPaddingBottom() != newBottom) {
+                v.setPadding(newLeft, newTop, newRight, newBottom);
+            }
 
             if (windowInsets.isVisible(WindowInsetsCompat.Type.ime())) {
                 View focused = v.findFocus();
                 if (focused != null) {
-                    v.post(() -> focused.requestRectangleOnScreen(
-                            new Rect(0, 0, focused.getWidth(), focused.getHeight()), false));
+                    int extraBottomPx = Math.round(20 * v.getResources().getDisplayMetrics().density);
+                    focused.post(() -> {
+                        if (!focused.isAttachedToWindow()) return;
+                        focused.requestRectangleOnScreen(
+                                new Rect(0, 0, focused.getWidth(), focused.getHeight() + extraBottomPx),
+                                false
+                        );
+                    });
                 }
             }
 
