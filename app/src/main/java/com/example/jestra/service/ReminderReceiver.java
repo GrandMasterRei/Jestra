@@ -8,10 +8,15 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 
 import com.example.jestra.R;
+import com.example.jestra.data.SessionManager;
 import com.example.jestra.widget.JestraWidgetProvider;
 
 import java.util.Calendar;
 
+/**
+ * Günlük su ve öğün hatırlatmasını AlarmManager ile zamanlayan ve
+ * tetiklendiğinde kullanıcının seçili dilinde bildirim gösteren BroadcastReceiver.
+ */
 public class ReminderReceiver extends BroadcastReceiver {
 
     private static final String PREFS_NAME = "jestra_reminder_prefs";
@@ -23,6 +28,10 @@ public class ReminderReceiver extends BroadcastReceiver {
         if (context == null || !isReminderEnabled(context)) {
             return;
         }
+        // Oturum kapalıysa hatırlatma bildirimi gönderme
+        if (!new SessionManager(context).isLoggedIn()) {
+            return;
+        }
         Context localized = JestraWidgetProvider.getLocalizedContext(context);
         NotificationHelper.sendReminderNotification(
                 localized,
@@ -31,16 +40,22 @@ public class ReminderReceiver extends BroadcastReceiver {
         );
     }
 
+    /** Hatırlatıcının açık olup olmadığını SharedPreferences üzerinden döner. */
     public static boolean isReminderEnabled(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         return prefs.getBoolean(KEY_REMINDER_ENABLED, false);
     }
 
+    /** Hatırlatıcı tercihini kalıcı olarak kaydeder. */
     public static void setReminderEnabled(Context context, boolean enabled) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().putBoolean(KEY_REMINDER_ENABLED, enabled).apply();
     }
 
+    /**
+     * Günlük hatırlatmayı yerel saatle 10:00 civarına kurar.
+     * Bugünün 10:00 saati geçtiyse bir sonraki günden başlatır.
+     */
     public static void scheduleReminder(Context context) {
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager == null) {
@@ -54,10 +69,12 @@ public class ReminderReceiver extends BroadcastReceiver {
         calendar.set(Calendar.SECOND, 0);
         calendar.set(Calendar.MILLISECOND, 0);
 
+        // Geçmiş saate kurulursa anında tetiklenmemesi için yarına ertele
         if (calendar.getTimeInMillis() <= System.currentTimeMillis()) {
             calendar.add(Calendar.DAY_OF_YEAR, 1);
         }
 
+        // Pil dostu olduğu ve ek izin gerektirmediği için esnek günlük tekrar kullanılır
         alarmManager.setInexactRepeating(
                 AlarmManager.RTC_WAKEUP,
                 calendar.getTimeInMillis(),
@@ -66,6 +83,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         );
     }
 
+    /** Planlanmış günlük hatırlatma alarmını iptal eder. */
     public static void cancelReminder(Context context) {
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager == null) {
